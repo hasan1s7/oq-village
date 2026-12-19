@@ -198,7 +198,14 @@
       const group = new T3.Group();
       for (const [kind,shapes] of cell) for (const [m,a] of shapes) {
         const mesh = new T3.InstancedMesh(kind==='flat'?flat:box,m,a.length/7);
+        const bounds=mesh.userData.worldBounds=new T3.Box3();
         for (let i=0;i<a.length;i+=7) {
+          // Geometry is shared, so use this batch's own instance bounds, not the base unit cube.
+          const hx=a[i+3]/2, hy=kind==='flat'?.015:a[i+4]/2, hz=a[i+5]/2;
+          const x=a[i], y=a[i+1], z=a[i+2];
+          bounds.min.x=Math.min(bounds.min.x,x-hx); bounds.max.x=Math.max(bounds.max.x,x+hx);
+          bounds.min.y=Math.min(bounds.min.y,y-hy); bounds.max.y=Math.max(bounds.max.y,y+hy);
+          bounds.min.z=Math.min(bounds.min.z,z-hz); bounds.max.z=Math.max(bounds.max.z,z+hz);
           dummy.position.set(a[i],a[i+1],a[i+2]); dummy.scale.set(a[i+3],a[i+4],a[i+5]);
           dummy.updateMatrix(); mesh.setMatrixAt(i/7,dummy.matrix);
           // Older Three.js reuses shader programs per material; keep instanceColor present on every batch.
@@ -242,13 +249,18 @@
     camera.position.set(pos.x, pos.y + 1.7, pos.z); camera.rotation.set(pitch, yaw, 0, 'YXZ');
     // sky and light follow the village clock
     const n = G.nightNow ? G.nightNow() : G.night || 0, dusk=G.timeMode==='dusk'?0.74:Math.min(1,n*4)*(1-n);
-    const tmp=B._tmp || (B._tmp={ray:new T3.Ray(),hit:new T3.Vector3(),day:new T3.Color(0xc4c9b2),night:new T3.Color(0x303f55),fog:new T3.Color(),dusk:new T3.Color(0xdca47f)});
+    const tmp=B._tmp || (B._tmp={ray:new T3.Ray(),hit:new T3.Vector3(),day:new T3.Color(0xc4c9b2),night:new T3.Color(0x303f55),fog:new T3.Color(),dusk:new T3.Color(0xdca47f),frustum:new T3.Frustum(),clip:new T3.Matrix4()});
     scene.fog.color=tmp.fog.copy(tmp.day).lerp(tmp.dusk,dusk).lerp(tmp.night,n);
     atmosphere.position.copy(camera.position); atmosphere.material.uniforms.night.value=n; atmosphere.material.uniforms.dusk.value=dusk;
     hemi.intensity=.64-.24*n; sun.intensity=.91-.81*n; glassMat.emissiveIntensity=.07+n*.69;
     lampMat.emissiveIntensity=.25+n*.85; poolMat.opacity=.09+n*.76;
     const reach=cv.clientWidth<SMALL_VIEW?69:85; scene.fog.far=reach-2;
-    for(const o of scenery) o.group.visible=o.hi>pos.x-reach && o.lo<pos.x+reach;
+    camera.updateMatrixWorld();
+    tmp.frustum.setFromProjectionMatrix(tmp.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const o of scenery) {
+      o.group.visible=o.hi>pos.x-reach && o.lo<pos.x+reach;
+      if(o.group.visible) for(const batch of o.group.children) batch.visible=tmp.frustum.intersectsBox(batch.userData.worldBounds);
+    }
     if(frameSamples.length===90 && renderer.info.render.frame%30===0 && cv.clientWidth>=SMALL_VIEW && quality>0.8 && frameSamples.filter(x=>x>29).length>=65) { quality=.8;resize(); }
     for (const p of folk) {
       p.g.visible=Math.abs(p.x-pos.x)<44;
