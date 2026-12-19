@@ -113,7 +113,7 @@
   }
   G.setWorld = function (w, keep) {
     const first = !world; world = w; G.world = w;
-    const specs = w.npcSpecs || w.halls.map((r) => ({ hall: r.hall, gy: r.gy, door: r.door, lo: r.x + 4, hi: r.x + r.w - 14, look: OQ.KEEPER[r.hall.id] || null }));
+    const specs = w.npcSpecs || w.halls.filter((r) => !r.hall.exhibit).map((r) => ({ hall: r.hall, gy: r.gy, door: r.door, lo: r.x + 4, hi: r.x + r.w - 14, look: OQ.KEEPER[r.hall.id] || null }));
     npcs = specs.map((r, i0) => {
       const h = r.hall, i = OQ.HALLS.indexOf(h) + (r.who || 0) * 3, look = r.look && OQ.lookOf(r.look), pal = look ? look : r.pal ? Object.fromEntries(Object.entries(r.pal).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === 'string' && v[0] === '#' ? C(v) : v])) : { shirt: C(h.shirt || '#6a4a8a'), hat: h.hat, hatCol: h.hatCol ? C(h.hatCol) : null, hair: h.hair ? C(h.hair) : C(['#2a1c14', '#4a3220', '#1c1c22', '#6a4526'][i % 4]), skin: OQ.SKIN[i % 4], style: (i * 7 + 1) % 4, longHair: i % 3 === 1 && !h.hat, apron: h.apron ? C(h.apron) : null, pants: C(['#3a3f5a', '#4a3a2a', '#2c3350', '#5a4a3a'][i % 4]) };
       const prop = pal.prop ? OQ.paintProp(pal.prop) : null;

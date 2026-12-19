@@ -475,8 +475,14 @@
       const half = Math.round(((W / 2 - 2) * (j + 1)) / ph);
       for (let i = -half; i < half; i++) { const edge = i < -half + 3 || i >= half - 3 || j >= ph - 2; b.set(cx + i, top - ph + j, edge ? (i > 0 ? sh(marble, 0.85) : marble) : j > 6 && Math.abs(i) < half - 6 ? lav[0] : marble); }
     }
-    // pi in gold on the tympanum
-    b.rect(cx - 5, top - 13, 11, 2, GOLD); b.rect(cx - 3, top - 11, 2, 7, GOLD); b.rect(cx + 2, top - 11, 2, 7, GOLD); b.set(cx + 4, top - 5, GOLD);
+    if (hall.exhibit) {
+      // Medal with two ribbons distinguishes the museum from Mathematics Hall.
+      b.rect(cx - 5, top - 18, 3, 8, sh(GOLD, .66)); b.rect(cx + 2, top - 18, 3, 8, sh(GOLD, .66));
+      b.disc(cx, top - 9, 6, 6, GOLD); b.disc(cx, top - 9, 4, 4, sh(GOLD, .58));
+      b.set(cx, top - 11, GOLD); b.rect(cx - 1, top - 9, 3, 1, GOLD); b.set(cx, top - 7, GOLD);
+    } else {
+      b.rect(cx - 5, top - 13, 11, 2, GOLD); b.rect(cx - 3, top - 11, 2, 7, GOLD); b.rect(cx + 2, top - 11, 2, 7, GOLD); b.set(cx + 4, top - 5, GOLD);
+    }
     b.rect(cx - 1, top - ph - 4, 3, 4, GOLD);
     for (const dx of [-16, 13]) { const L = lantern(b, Math.round(cx + dx), colBot - 30); out.lights.push({ x: L.x, y: L.y, r: 46, c: [0.85, 0.8, 1], night: true }); }
     b.outline(INK);

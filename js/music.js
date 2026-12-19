@@ -22,6 +22,36 @@
     bus.piano = chain(mk('lowpass', 6500)); bus.drum = chain(mk('lowshelf', 120, 4)); bus.wind = chain(mk('lowpass', 5200));
     return true;
   }
+  // The playlist sends original scores through a separate gain stage; manual notes are never stopped or reconfigured.
+  M.playlistChannel = async function () {
+    if (!boot()) throw new Error('Web Audio unavailable');
+    await ac.resume();
+    if (ac.state !== 'running') throw new Error('Audio could not start');
+    const output = ac.createGain(), sources = new Set();
+    output.connect(bus.piano);
+    let closed = false;
+    return {
+      now: () => ac.currentTime,
+      note(midi, when, velocity, seconds) {
+        if (closed) return;
+        const source = ac.createBufferSource(), voice = ac.createGain();
+        source.buffer = pianoBuffer(midi);
+        voice.gain.setValueAtTime(Math.max(0.001, velocity * 0.39), when);
+        voice.gain.setTargetAtTime(0.0001, when + seconds, 0.09);
+        source.connect(voice); voice.connect(output); sources.add(source);
+        source.onended = () => { sources.delete(source); source.disconnect(); voice.disconnect(); };
+        source.start(when); source.stop(when + seconds + 0.5);
+      },
+      close() {
+        if (closed) return;
+        closed = true;
+        const now = ac.currentTime;
+        output.gain.setTargetAtTime(0, now, 0.018);
+        for (const source of sources) { try { source.stop(now + 0.08); } catch (_) {} }
+        setTimeout(() => output.disconnect(), 110);
+      }
+    };
+  };
   function toBuffer(arr) { const b = ac.createBuffer(1, arr.length, sr); b.copyToChannel(arr, 0); return b; }
   // plucked string: a noise burst circulating in a delay line that averages itself
   function ksBuffer(N, dur, bright, decay) {

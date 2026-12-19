@@ -86,12 +86,38 @@
   K.wartable = () => { const b = new Buf(36, 13); b.rect(0, 2, 36, 3, C('#8fbf6f')); b.rect(0, 2, 36, 1, C('#b8d89a')); b.rect(8, 2, 9, 3, C('#7fa3c8')); b.rect(2, 5, 3, 8, WOOD); b.rect(31, 5, 3, 8, WOOD); for (const [x, c] of [[5, '#b0413a'], [20, '#4f76a0'], [27, '#b0413a'], [14, '#f2c94c']]) { b.rect(x, -2, 1, 4, INK); b.rect(x + 1, -2, 3, 2, C(c)); } return done(b); };
   K.kitchen = () => { const b = new Buf(26, 22); b.rect(0, 10, 26, 12, tex.plankV(WOOD)); b.rect(0, 9, 26, 2, PAPER); b.rect(3, 4, 6, 5, C('#7d8794')); b.rect(2, 3, 8, 1, C('#aeb6c0')); b.rect(14, 6, 4, 3, C('#b0623c')); b.rect(20, 5, 3, 4, C('#5f8f5a')); b.rect(3, 13, 8, 7, sh(WOOD, 0.8)); b.rect(14, 13, 8, 7, sh(WOOD, 0.8)); return done(b); };
 
+  // Exhibit pedestals use the same pixel buffer and lighting as regular furniture.
+  const wings = [
+    ['physics', 'Physics', 'PH', '#8fb8d9'],
+    ['chemistry', 'Chemistry', 'CH', '#82bd9f'],
+    ['medicine', 'Medicine', 'MD', '#e59d8a'],
+    ['literature', 'Literature', 'LI', '#c1a7e3'],
+    ['peace', 'Peace', 'PE', '#cbd696'],
+    ['economics', 'Economics', 'EC', '#edc279'],
+  ];
+  OQ.nobelWingArt = Object.fromEntries(wings.map(([id, , mark, col]) => [id, { mark, col }]));
+  K.nobelPlinth = (o) => {
+    const { mark, col } = OQ.nobelWingArt[o.wing], tint = C(col), b = new Buf(32, 31);
+    b.rect(0, 0, 32, 22, tex.plankV(WOOD_D));
+    b.rect(2, 2, 28, 18, C('#20322d'));
+    b.rect(2, 18, 28, 2, tint);
+    b.disc(16, 10, 7, 7, tint); b.disc(16, 10, 6, 6, sh(tint, .46));
+    OQ.text({ fillStyle: '', fillRect: (x, y) => b.set(x, y, PAPER) }, mark, 12, 8, '');
+    b.rect(5, 22, 22, 3, WOOD_L); b.rect(8, 25, 16, 4, tex.marble(CREAM));
+    b.rect(4, 29, 24, 2, WOOD_D);
+    return done(b);
+  };
+
   // where each lit item throws its light: dx, dy from the sprite's top-left
   const LIT = { chandelier: [10, 5, 150, [1, 0.9, 0.68], false], hearth: [14, 24, 110, [1, 0.7, 0.38], true], candle: [2, 1, 56, [1, 0.82, 0.5], true], hanglamp: [3, 8, 80, null, false], stove: [7, 21, 60, [1, 0.65, 0.35], false], bench: [8, 3, 34, [0.4, 1, 0.6], false] };
 
   // ---- recipes ---------------------------------------------------------------
   // items sit on the floor at tile x; wall items hang at px above the floor (y); up:true puts either on the loft.
   const R = {
+    nobel: { w: 50, h: 12, wall: 'marble', floor: 'stone', rug: '#9c7a30', windows: [10, 43],
+      items: wings.map(([wing, title], i) => ['nobelPlinth', 10.5 + 6 * i, { wing, interaction: [title + ' wing', { kind: 'nobel', id: wing }] }]),
+      hang: [['banner', 7.8, 50, { col: '#9c7a30' }], ['chandelier', 15, 'ceil'], ['chandelier', 32, 'ceil'], ['chandelier', 43, 'ceil'],
+        ['shelf', 46, 0, { kind: 'scroll', h: 36 }]] },
     observatory: { w: 34, h: 12, wall: 'stone', floor: 'stone', rug: '#34547a', windows: [8, 24], use: ['telescope', 'Look through the telescope', { kind: 'ask', hallId: 'observatory' }],
       items: [['desk', 10], ['chair', 13.5], ['telescope', 19], ['orrery', 25], ['globe', 28.5], ['shelf', 30.5, { h: 42 }]], hang: [['board', 13, 40, { kind: 'map' }], ['painting', 4.5, 44, { seed: 2 }], ['chandelier', 16, 'ceil']] },
     library: { w: 36, h: 15, loft: 12, wall: 'wood', rug: '#7a3b32', windows: [6], use: ['lectern', 'Open the great book', { kind: 'ask', hallId: 'library' }],
@@ -170,9 +196,10 @@
     // the way out
     add(K.door(), px(1), floorY - 30, 0);
     inter.push({ kind: 'exit', id: hall.id, x: px(1), y: floorY - 30, w: 20, h: 30, label: 'Go back outside' });
-    // the case board
+    // the case board, or the exhibit directory
     const nb = K.notice(); add(nb, px(5), floorY - 28 - 6, 0);
-    inter.push({ kind: 'board', id: hall.id, x: px(5), y: floorY - 34, w: 24, h: 34, label: 'Read the case board' });
+    inter.push({ kind: 'board', id: hall.id, x: px(5), y: floorY - 34, w: 24, h: 34,
+      label: hall.exhibit ? 'Read the Nobel Hall directory' : 'Read the case board' });
     let useDone = false;
     const place = (name, xt, o, hang) => {
       o = o || {}; if (o.hidden) return;
@@ -181,7 +208,12 @@
       if (hang && o.ceil) y = (o.up || !r.loft ? top : top) * TS; else y = base - cv.height - (o.y || 0);
       add(cv, x, y, hang ? 0 : 1);
       const L = LIT[name];
+      if (name === 'painting' && hall.id === 'artists') inter.push({ kind: 'use', id: hall.id, view: { kind: 'village-gallery' }, x, y, w: cv.width, h: cv.height, label: 'Open the rotating gallery' });
       if (L) lights.push({ x: x + L[0], y: y + L[1], r: L[2], c: L[3] || (o.col ? C(o.col).map((v) => v / 255) : [1, 0.85, 0.6]), flame: L[4], bare: true });
+      if (o.interaction) {
+        const [label, view] = o.interaction;
+        inter.push({ kind: 'use', id: view.id, view, x: x - 2, y: y - 2, w: cv.width + 4, h: cv.height + 4, label });
+      }
       if (!useDone && r.use && r.use[0] === name) { useDone = true; inter.push({ kind: 'use', id: hall.id, view: r.use[2], x: x - 2, y: y - 2, w: cv.width + 4, h: cv.height + 4, label: r.use[1] }); }
     };
     for (const [name, xt, y, o] of r.hang || []) place(name, xt, Object.assign({}, o, y === 'ceil' ? { ceil: true } : { y }), true);
@@ -199,7 +231,8 @@
     const world = { W, H, tiles, walls, surf, noGrass: new Uint8Array(W), slots: [], halls: [], rooms: [], objects, lights, inter, ponds: [], sky, always, night, pxW: W * TS, pxH: H * TS, interior: hall.id, baseLight: 0.8, focus: { x: X0 * TS, y: top * TS, w: r.w * TS, h: r.h * TS },
       wallTex: (wx, wy) => wallFn(wx, wy, floorY), plates: [{ text: hall.name, x: px(r.w / 2), y: top * TS + 3 }],
       spawn: { x: px(3.6), y: floorY - 24 }, npcSpecs: [{ hall, gy: floorY, door: { x: keeperX - 8, w: 0 }, x: keeperX, lo: keeperX - 3, hi: keeperX + 10, who: keeperIdx >= 0 ? keeperIdx : undefined, look: OQ.KEEPER[hall.id] || null }] };
-    if (hall.id === 'hanash') {
+    if (hall.exhibit) world.npcSpecs = [];
+    else if (hall.id === 'hanash') {
       const idx = (n) => OQ.rosterOf('hanash').findIndex((e) => e.n === n);
       world.npcSpecs[0].who = idx('Samira Hanash'); world.npcSpecs[0].pal = { shirt: '#b0413a', hair: '#2a1c14', skin: '#d9a273', longHair: true, apron: '#f3ead8', pants: '#4a3a2a' };
       for (const [n, xt, up, pal] of [['Nadim Hanash', 19.5, false, { shirt: '#3f6a5a', hair: '#1c1c22', skin: '#d9a273', beard: '#1c1c22', scarf: '#d9a441', pants: '#3a3028' }], ['Karim Hanash', 29.5, false, { shirt: '#5c7686', hair: '#4a3220', skin: '#a8703f', hat: 'cap', hatCol: '#553623', apron: '#8a6238', pants: '#3a3f5a' }], ['Lina Hanash', 26.5, true, { shirt: '#8a7ab4', hair: '#2a1c14', skin: '#f0c8a0', longHair: true, pants: '#3a3f5a' }], ['Yara Hanash', 23.5, false, { shirt: '#e0a83a', hair: '#6a4526', skin: '#d9a273', longHair: true, pants: '#7a3b32' }]]) {
@@ -221,7 +254,7 @@
         inter.push({ kind: 'talk', id: hall.id, who: i, x: x - 5, y: gy - 32, w: 24, h: 32, label: e.kind === 'lens' ? 'Talk with the bearer of the ' + e.n : 'Talk to ' + e.n });
       });
     }
-    inter.push({ kind: 'talk', id: hall.id, who: world.npcSpecs[0].who, x: keeperX - 6, y: floorY - 32, w: 26, h: 32, label: 'Talk to ' + OQ.keeperName(hall), npc: true });
+    if (!hall.exhibit) inter.push({ kind: 'talk', id: hall.id, who: world.npcSpecs[0].who, x: keeperX - 6, y: floorY - 32, w: 26, h: 32, label: 'Talk to ' + OQ.keeperName(hall), npc: true });
     world.tile = (tx, ty) => (tx < 0 || tx >= W || ty < 0 || ty >= H ? T.VOID : tiles[ty * W + tx]);
     world.solid = (tx, ty) => !!OQ.SOLID[world.tile(tx, ty)];
     world.hallRec = () => null;

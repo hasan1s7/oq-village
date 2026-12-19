@@ -63,7 +63,7 @@
           if (kind === 'cafe') { for (let dx = 6; dx < w; dx++) for (let dz = 1; dz < 5; dz++) if ((dx + dz) % 3 === 0) { put(M.plank, bx + dx, g0, z0 + dz); } for (let dx = 7; dx < 11; dx++) for (let dz = 0; dz < 4; dz++) put(M.wool((dx + dz) % 2 ? 0xf3ead8 : h.id === 'tea' ? 0x3f9a94 : 0xd9503f), bx + dx, g0 + 3, z0 + dz); for (let k = 0; k < 3; k++) posts.push([bx + 8.5, g0 + k, z0 + 1.5]); } }
         hallBoxes.push({ id: h.id, hall: h, min: [bx - 0.5, g0 - 0.5, z0 - 0.5], max: [bx + bw - 0.5, top, z0 + d - 0.5] });
       }
-      folk.push({ hall: h, x: cx + 1.6, y: g0, z: z0 - 2.2 });
+      if (!h.exhibit) folk.push({ hall: h, x: cx + 1.6, y: g0, z: z0 - 2.2 });
       lamp(x0 - 2, 3); for (let tx = x0 + w + 2; tx < x0 + w + s.gap - 2; tx += 3 + ((hash(tx, 2, 41) * 3) | 0)) tree(tx, 6 + ((hash(tx, 3, 42) * 7) | 0), h.id === 'tea' ? 0xf0a0c0 : h.id === 'artists' || h.id === 'maestro' ? 0xe0782f : null);
       for (let tx = x0; tx < x0 + w + s.gap; tx += 4) if (hash(tx, 9, 43) < 0.5) tree(tx, -4 - ((hash(tx, 5, 44) * 5) | 0));
     }

@@ -33,12 +33,17 @@
     { id: 'hanash', name: 'Hanash home', kind: 'house', w: 15, roof: 'red', wall: 'timber', annex: true, lens: 'Home. Private matters stay off the scoreboards.', src: 'inferred', hat: 'none', shirt: '#b0413a' },
   ];
   OQ.HALLS.forEach((h, i) => { h.seed = 11 + i * 7; h.wpx = h.w * 8; h.keys = (h.keys || []).concat([h.id]); });
-  OQ.hallById = (id) => OQ.HALLS.find((h) => h.id === id);
+  // Exhibit rooms are on the map, but never count as live worker halls or case destinations.
+  const nobel = { id: 'nobel', name: 'Nobel Hall', kind: 'math', w: 22, roof: 'straw', wall: 'stone',
+    lens: 'Six wings of ideas that changed what people could know, make, imagine, or organize.',
+    exhibit: true, seed: 11 + OQ.HALLS.length * 7, wpx: 176 };
+  OQ.VILLAGE_HALLS = [...OQ.HALLS, nobel];
+  OQ.hallById = (id) => OQ.VILLAGE_HALLS.find((h) => h.id === id);
   // which hall a case lives in: cases carry either a hall id or one of the old desk keys
   OQ.hallOfCase = (c) => OQ.HALLS.find((h) => h.keys.includes(c.hallId)) || OQ.hallById('chimera');
 
   // bumped on every update, so you can tell which version you are looking at (hover the store pill, or read the paper's footer)
-  OQ.BUILD = { n: 19, at: '2026-12-19' };
+  OQ.BUILD = { n: 20, at: '2026-12-19' };
   OQ.STATUS = {
     DECIDE: { word: 'Decide now', col: '#9ad27a', rgb: C('#9ad27a') },
     WAITING: { word: 'Waiting on you', col: '#e9a96a', rgb: C('#e9a96a') },

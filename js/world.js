@@ -12,7 +12,7 @@
   const smooth = (t) => t * t * (3 - 2 * t);
 
   OQ.makeWorld = function (cases) {
-    const HALLS = OQ.HALLS;
+    const HALLS = OQ.VILLAGE_HALLS;
     const byHall = new Map();
     for (const c of cases) { const h = OQ.hallOfCase(c); if (!byHall.has(h.id)) byHall.set(h.id, []); byHall.get(h.id).push(c); }
     // the world is as deep as its deepest mine: nine rows a chamber, under the lowest ground

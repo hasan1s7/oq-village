@@ -199,7 +199,9 @@
 
   // ---- hall ------------------------------------------------------------------
   function vHall(v) {
-    const h = OQ.hallById(v.id), lens = lensOf(h), live = liveRuns().get(h.id);
+    const h = OQ.hallById(v.id);
+    if (h.exhibit) return OQ.views.nobel(v.from ? { kind: 'nobel', from: v.from } : { kind: 'nobel' });
+    const lens = lensOf(h), live = liveRuns().get(h.id);
     const list = sorted(h.all ? cases() : cases().filter((c) => OQ.hallOfCase(c).id === h.id));
     const asks = [...S.asks.values()].filter((a) => a.hallId === h.id).slice(0, 5);
     const out = [head(h.name + (OQ.ROSTER[h.id] && OQ.ROSTER[h.id].group !== h.name ? ' \u00b7 ' + OQ.ROSTER[h.id].group : ''), [h.nameAr ? el('span', { lang: 'ar', dir: 'rtl', text: h.nameAr + ' ' }) : null, live ? tag('live', 'live run ' + live.slice(-5)) : tag('', 'no run in flight'), ' ', list.filter((c) => c.status !== 'DONE').length + ' open'])];
@@ -209,6 +211,8 @@
     }
     out.push(el('div', { class: 'btns' }, el('button', { class: 'px gold', text: 'Ask through this lens', onclick: () => openAsk({ hallId: h.id }) }), !v.editLens ? el('button', { class: 'px', text: 'Edit lens', disabled: !canEdit('halls'), onclick: () => open({ kind: 'hall', id: h.id, editLens: true }) }) : null, OQ.hasInterior(h.id) && G.inside !== h.id ? el('button', { class: 'px', text: 'Go inside', onclick: () => { G.travelTo(h.id); G.enter(h.id); close(); } }) : null, el('button', { class: 'px', text: 'Walk here', onclick: () => { G.travelTo(h.id); close(); } }), v.from ? back('Back', v.from) : null));
     if (h.id === 'chimera') out.push(el('div', { class: 'btns' }, el('button', { class: 'px gold', text: 'Control room', onclick: () => open({ kind: 'auto' }) }), el('button', { class: 'px', text: 'Inbox', onclick: () => open({ kind: 'inbox' }) }), el('button', { class: 'px', text: "Today's brief", onclick: () => open({ kind: 'brief' }) }), el('button', { class: 'px', text: 'Scoreboards', onclick: () => open({ kind: 'score' }) })));
+    if (h.id === 'artists') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Rotating gallery', onclick: () => open({ kind: 'village-gallery', from: v }) })));
+    if (h.id === 'maestro') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Village playlist', onclick: () => open({ kind: 'village-playlist', from: v }) })));
     if (h.id === 'council') out.push(el('p', { class: 'note', text: 'The gate has five states: advice, draft, awaiting approval, sent, verified. This page stops at draft. Sending is yours.' }), el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Open the drafts board (' + S.drafts.size + ')', onclick: () => open({ kind: 'drafts' }) })));
     if (h.id === 'vault') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Open the run ledger (' + (S.runs.size >= 60 ? '60+' : S.runs.size) + ')', onclick: () => open({ kind: 'runs' }) })));
     if (h.id === 'market') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Cash scoreboard', onclick: () => open({ kind: 'score' }) })));
@@ -299,7 +303,7 @@
   }
 
   // ---- ask -------------------------------------------------------------------
-  function openAsk(o) { o = o || {}; if (!askState.running) { if (o.hallId) askState.hallId = o.hallId; else { const n = G.near && G.near(); if (n && n.kind === 'hall') askState.hallId = n.id; } askState.workId = o.workId || null; if (o.mode) askState.mode = o.mode; if (o.q) askState.q = o.q; if (o.hallId || o.q) { askState.out = ''; askState.err = ''; askState.sources = []; askState.runId = null; } } open({ kind: 'ask' }); const q = $('ask-q'); if (q && !askState.running) q.focus(); }
+  function openAsk(o) { o = o || {}; if (!askState.running) { if (o.hallId) askState.hallId = o.hallId; else { const n = G.near && G.near(); if (n && n.kind === 'hall' && !OQ.hallById(n.id)?.exhibit) askState.hallId = n.id; } askState.workId = o.workId || null; if (o.mode) askState.mode = o.mode; if (o.q) askState.q = o.q; if (o.hallId || o.q) { askState.out = ''; askState.err = ''; askState.sources = []; askState.runId = null; } } open({ kind: 'ask' }); const q = $('ask-q'); if (q && !askState.running) q.focus(); }
   OQ.openAsk = openAsk;
   function buildPrompt(A, short) {
     A = A || askState;
@@ -476,7 +480,7 @@
   }
   function vMap() {
     const live = liveRuns();
-    return [head('The road', OQ.HALLS.length + ' halls, west to east. Pick one to walk there.'), el('div', { class: 'rows' }, OQ.HALLS.map((h) => { const k = G.counts.get(h.id) || { open: 0 }; return el('button', { class: 'row', onclick: () => { G.travelTo(h.id); close(); } }, live.has(h.id) ? tag('live', 'live') : k.open ? tag(k.DECIDE ? 'DECIDE' : k.WAITING ? 'WAITING' : 'CHECK', k.open + ' open') : tag('', 'quiet'), el('span', { class: 't' }, h.name, el('small', { text: lensOf(h).text }))); }))];
+    return [head('The road', OQ.VILLAGE_HALLS.length + ' halls, west to east. Pick one to walk there.'), el('div', { class: 'rows' }, OQ.VILLAGE_HALLS.map((h) => { const k = G.counts.get(h.id) || { open: 0 }; return el('button', { class: 'row', onclick: () => { G.travelTo(h.id); close(); } }, live.has(h.id) ? tag('live', 'live') : k.open ? tag(k.DECIDE ? 'DECIDE' : k.WAITING ? 'WAITING' : 'CHECK', k.open + ' open') : tag('', 'quiet'), el('span', { class: 't' }, h.name, el('small', { text: lensOf(h).text }))); }))];
   }
   function vRuns() {
     const rows = [...S.runs.values()].sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
@@ -537,13 +541,15 @@
     $('talk-play').textContent = OQ.music.auto ? 'Stop playing' : 'Play ' + OQ.music.name().toLowerCase() + ' for them';
   }
   function openTalk(hallId, who) {
+    const destination = hallId || G.nearHall();
+    if (OQ.hallById(destination)?.exhibit) { open({ kind: 'nobel' }); return; }
     if (current) close();
     if (!talk.running) { talk.hallId = hallId || G.nearHall() || 'chimera'; talk.who = who != null && who >= 0 && OQ.rosterOf(talk.hallId)[who] && OQ.rosterOf(talk.hallId)[who].n !== OQ.KEEPER[talk.hallId] ? who : -1; }
     $('talk').classList.add('on'); $('help') && $('help').remove(); talk.err = ''; talkPaint(); if (!coarseT) $('talk-q').focus();
   }
   const coarseT = matchMedia('(pointer: coarse)').matches;
   OQ.openTalk = openTalk;
-  setInterval(() => { if (!$('talk').classList.contains('on') || talk.running) return; const id = G.nearHall(); if (id && id !== talk.hallId) { talk.hallId = id; talk.who = -1; talk.err = ''; talkPaint(); } }, 400);
+  setInterval(() => { if (!$('talk').classList.contains('on') || talk.running) return; const id = G.nearHall(); if (id && !OQ.hallById(id)?.exhibit && id !== talk.hallId) { talk.hallId = id; talk.who = -1; talk.err = ''; talkPaint(); } }, 400);
   $('talk-lens').addEventListener('change', (e) => { if (talk.running) return; talk.who = Number(e.target.value); talk.err = ''; talkPaint(); });
   async function say(line) {
     line = (line || '').trim().slice(0, 2000); if (!line || talk.running) return;
@@ -774,11 +780,17 @@
 
   // ---- wiring ----------------------------------------------------------------
   G.onUse = (it) => {
-    if (it.kind === 'hall') { if (!G.enter(it.id)) open({ kind: 'hall', id: it.id }); }
+    if (it.kind === 'hall') {
+      if (OQ.hallById(it.id)?.exhibit && OQ.block.active) open({ kind: 'nobel' });
+      else if (!G.enter(it.id)) open({ kind: 'hall', id: it.id });
+    }
     else if (it.kind === 'exit') G.exit();
     else if (it.kind === 'talk') openTalk(it.id, it.who);
     else if (it.kind === 'use') { const v = it.view; if (v.kind === 'ask') openAsk(v); else open(v); }
-    else if (it.kind === 'mine' || it.kind === 'board') open({ kind: 'hall', id: it.id });
+    else if (it.kind === 'mine' || it.kind === 'board') {
+      if (OQ.hallById(it.id)?.exhibit) open({ kind: 'nobel' });
+      else open({ kind: 'hall', id: it.id });
+    }
     else if (it.kind === 'case') open({ kind: 'case', id: it.id });
     else if (it.kind === 'claim') open({ kind: 'claim', id: it.id, i: it.i });
     else if (it.kind === 'challenge') open({ kind: 'challenge', id: it.id });
@@ -787,7 +799,7 @@
   };
   OQ.go = (view) => open(view);
   const coarse = matchMedia('(pointer: coarse)').matches;
-  G.onNear = (it) => { const p = $('prompt'); if (!it || G.paused) { p.classList.remove('on'); return; } p.replaceChildren(el('kbd', { text: coarse ? 'Use' : 'E' }), it.label); if (!coarse && (it.kind === 'hall' || it.kind === 'talk')) p.append(el('span', { class: 'note', text: '   T to talk' })); p.classList.add('on'); };
+  G.onNear = (it) => { const p = $('prompt'); if (!it || G.paused) { p.classList.remove('on'); return; } p.replaceChildren(el('kbd', { text: coarse ? 'Use' : 'E' }), it.label); if (!coarse && (it.kind === 'hall' || it.kind === 'talk') && !OQ.hallById(it.id)?.exhibit) p.append(el('span', { class: 'note', text: '   T to talk' })); p.classList.add('on'); };
   $('b-conv').onclick = () => open({ kind: 'convene' });
   $('b-play').onclick = () => { OQ.music.toggle(); syncPlay(); }; $('b-inst').onclick = () => { OQ.music.cycle(); syncPlay(); };
   const say2 = (t) => { const p = $('prompt'); p.textContent = t; p.classList.add('on'); clearTimeout(say2.t); say2.t = setTimeout(() => { if (!G.near()) p.classList.remove('on'); }, 1800); };
