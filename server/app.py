@@ -14,6 +14,11 @@ def role(header):
             k=os.getenv(var,'')
             if len(k)>=32 and hmac.compare_digest(token,k):return actor
     raise Problem(401,'Valid workspace token required')
+def task_activity(task, at):
+    # A claim grants a lease, not proof of worker progress.
+    if task['status']=='running': return 'leased' if task.get('lease_until',0)>at else 'lease-expired'
+    if task['status']=='queued' and task.get('not_before',0)>at: return 'scheduled'
+    return task['status']
 def configured():
     return bool(len(set(v for v in (os.getenv(k,'') for k in ROLE_ENV.values()) if v)) == len([v for v in (os.getenv(k,'') for k in ROLE_ENV.values()) if v]) and os.getenv('OQ_OWNER_TOKEN') and len(os.getenv('OQ_OWNER_TOKEN'))>=32 and (not os.getenv('RENDER') or os.getenv('DATABASE_URL')))
 def worker(store,stop):
@@ -70,9 +75,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.output(200,self.store.put(actor,b['revision'],b.get('snapshot')))
                 if path=='/api/metrics' and method=='GET':
                     require(actor=='owner','Owner approval required',403)
-                    d=self.store.read();counts={}
-                    for t in d['tasks'].values():counts[t['status']]=counts.get(t['status'],0)+1
-                    return self.output(200,{'revision':d['revision'],'task_counts':counts,'model_attempts_24h':sum(x['at']>=time.time()-86400 for x in d.get('model_attempts',[]))})
+                    d=self.store.read();counts={};activity={};at=time.time()
+                    for t in d['tasks'].values():
+                        counts[t['status']]=counts.get(t['status'],0)+1
+                        state=task_activity(t,at)
+                        activity[state]=activity.get(state,0)+1
+                    return self.output(200,{'revision':d['revision'],'task_counts':counts,'task_activity':activity,'model_attempts_24h':sum(x['at']>=at-86400 for x in d.get('model_attempts',[]))})
                 if path=='/api/events' and method=='GET':
                     require(actor=='owner','Owner approval required',403); return self.output(200,self.store.events(int(parse_qs(urlparse(self.path).query).get('after',['0'])[0])))
                 if path.startswith('/api/tasks/') and method=='POST':

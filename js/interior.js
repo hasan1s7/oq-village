@@ -138,7 +138,7 @@
       items: [['desk', 9], ['chair', 12.5], ['table', 16, { w: 28 }], ['scales', 17.5, { y: 11 }], ['candle', 20.5, { y: 11 }], ['chest', 22], ['cabinet', 25], ['shelf', 28, { kind: 'scroll', h: 42 }]], hang: [['board', 14, 34, { kind: 'pin' }], ['chandelier', 14, 'ceil'], ['painting', 22, 40, { seed: 0 }]] },
     sprint: { w: 28, h: 10, wall: 'wood', rug: '#b9523c', windows: [6], use: ['hourglass', 'Turn the hourglass', { kind: 'ask', hallId: 'sprint', mode: 'actions' }],
       items: [['desk', 9], ['chair', 12.5], ['table', 16, { w: 24 }], ['hourglass', 17.2, { y: 11 }], ['papers', 18.6, { y: 11 }], ['crate', 22], ['plant', 24.5], ['cot', 3, { hidden: true }]], hang: [['board', 14, 34, { kind: 'pin' }], ['clock', 21.5, 0], ['chandelier', 12, 'ceil']] },
-    kettle: { w: 30, h: 10, wall: 'wood', rug: '#d9503f', windows: [6, 22], use: ['counter', 'Order something warm', { kind: 'ask', hallId: 'kettle' }],
+    kettle: { w: 30, h: 10, wall: 'wood', rug: '#d9503f', windows: [6, 22], use: ['counter', 'Rest at the counter', { kind: 'hall', id: 'kettle' }],
       items: [['counter', 9, { w: 44 }], ['stove', 15], ['table', 19, { w: 20 }], ['chair', 17.6], ['table', 24, { w: 20 }], ['plant', 27.5], ['barrel', 3.2]], hang: [['cups', 9.5, 36, { seed: 2 }], ['painting', 19, 40, { seed: 1 }], ['chandelier', 12, 'ceil'], ['hanglamp', 21, 'ceil', { col: '#f2c94c' }]] },
     chimera: { w: 38, h: 15, loft: 24, wall: 'plaster', rug: '#3f6a5a', windows: [6, 17], use: ['pigeon', 'Sort the dispatches', { kind: 'brief' }],
       items: [['desk', 9], ['chair', 12.5], ['pigeon', 14.5], ['table', 19, { w: 30 }], ['papers', 20, { y: 11 }], ['candle', 22, { y: 11 }], ['hearth', 30], ['chest', 34.5], ['bed', 26, { up: true, col: '#3f6a5a' }], ['shelf', 31, { up: true }], ['cabinet', 34, { up: true }]], hang: [['board', 19, 34, { kind: 'map' }], ['chandelier', 12, 'ceil'], ['painting', 26, 36, { seed: 3 }], ['clock', 3.6, 0]] },
@@ -148,7 +148,7 @@
       items: [['counter', 9, { w: 46 }], ['scales', 11, { y: 16 }], ['sacks', 17], ['barrel', 20.5], ['barrel', 22], ['crate', 23.6], ['crate', 24.2, { y: 10 }], ['sacks', 26], ['shelf', 30, { kind: 'jar', h: 42 }]], hang: [['cups', 9.5, 38, { seed: 6 }], ['board', 17, 34, { kind: 'chart', seed: 1 }], ['chandelier', 14, 'ceil'], ['hanglamp', 24, 'ceil', { col: '#f2c94c' }]] },
     diwan: { w: 34, h: 10, wall: 'brick', rug: '#574382', windows: [6], use: ['board', 'Trace the route', { kind: 'ask', hallId: 'diwan' }],
       items: [['desk', 9], ['chair', 12.5], ['globe', 15], ['table', 17, { w: 28 }], ['papers', 18, { y: 11 }], ['luggage', 22], ['luggage', 24.6], ['cabinet', 27.5], ['plant', 30.5]], hang: [['board', 16, 34, { kind: 'map' }], ['chandelier', 14, 'ceil'], ['painting', 23, 40, { seed: 2 }], ['hanglamp', 26, 'ceil', { col: '#b48cff' }]] },
-    tea: { w: 30, h: 10, wall: 'plaster', rug: '#2a6f6e', windows: [6, 14, 22], use: ['teatable', 'Sit down for tea', { kind: 'ask', hallId: 'tea' }],
+    tea: { w: 30, h: 10, wall: 'plaster', rug: '#2a6f6e', windows: [6, 14, 22], use: ['teatable', 'Sit down for tea', { kind: 'hall', id: 'tea' }],
       items: [['bonsai', 4], ['teatable', 9], ['teatable', 16, { col: '#b0413a' }], ['bonsai', 21.5], ['cabinet', 24], ['plant', 27]], hang: [['hanglamp', 9, 'ceil', { col: '#7de0c0' }], ['hanglamp', 15, 'ceil', { col: '#ffb0d0' }], ['hanglamp', 21, 'ceil', { col: '#7de0c0' }], ['cups', 23, 36, { tea: true, seed: 4 }], ['painting', 10.5, 40, { seed: 3 }]] },
     artists: { w: 34, h: 11, wall: 'plaster', windows: [6, 16], use: ['easel', 'Stand at the easel', { kind: 'ask', hallId: 'artists', mode: 'insane' }],
       items: [['desk', 9], ['chair', 12.5], ['easel', 15, { seed: 2 }], ['easel', 18.5, { seed: 5 }], ['bust', 22], ['table', 24, { w: 22 }], ['papers', 25, { y: 11 }], ['easel', 28, { seed: 7 }], ['crate', 31]], hang: [['painting', 21, 44, { seed: 1 }], ['painting', 24, 48, { seed: 2 }], ['painting', 27, 42, { seed: 0 }], ['chandelier', 14, 'ceil']] },
@@ -208,13 +208,18 @@
       if (hang && o.ceil) y = (o.up || !r.loft ? top : top) * TS; else y = base - cv.height - (o.y || 0);
       add(cv, x, y, hang ? 0 : 1);
       const L = LIT[name];
-      if (name === 'painting' && hall.id === 'artists') inter.push({ kind: 'use', id: hall.id, view: { kind: 'village-gallery' }, x, y, w: cv.width, h: cv.height, label: 'Open the rotating gallery' });
+      if (name === 'painting' && hall.id === 'artists') inter.push({ kind: 'use', id: hall.id, view: { kind: 'village-gallery' }, x, y, w: cv.width, h: cv.height, approachY: floorY - 16, label: 'Open the rotating gallery' });
       if (L) lights.push({ x: x + L[0], y: y + L[1], r: L[2], c: L[3] || (o.col ? C(o.col).map((v) => v / 255) : [1, 0.85, 0.6]), flame: L[4], bare: true });
       if (o.interaction) {
         const [label, view] = o.interaction;
         inter.push({ kind: 'use', id: view.id, view, x: x - 2, y: y - 2, w: cv.width + 4, h: cv.height + 4, label });
       }
-      if (!useDone && r.use && r.use[0] === name) { useDone = true; inter.push({ kind: 'use', id: hall.id, view: r.use[2], x: x - 2, y: y - 2, w: cv.width + 4, h: cv.height + 4, label: r.use[1] }); }
+      if (!useDone && r.use && r.use[0] === name) {
+        useDone = true;
+        // The physical sprite remains the pointer target; standing below a hanging object also makes it usable.
+        const approachY = y + cv.height < base - 22 ? base - 16 : undefined;
+        inter.push({ kind: 'use', id: hall.id, view: r.use[2], x: x - 2, y: y - 2, w: cv.width + 4, h: cv.height + 4, approachY, label: r.use[1] });
+      }
     };
     for (const [name, xt, y, o] of r.hang || []) place(name, xt, Object.assign({}, o, y === 'ceil' ? { ceil: true } : { y }), true);
     for (const [name, xt, o] of r.items) place(name, xt, o, false);
@@ -238,23 +243,19 @@
       for (const [n, xt, up, pal] of [['Nadim Hanash', 19.5, false, { shirt: '#3f6a5a', hair: '#1c1c22', skin: '#d9a273', beard: '#1c1c22', scarf: '#d9a441', pants: '#3a3028' }], ['Karim Hanash', 29.5, false, { shirt: '#5c7686', hair: '#4a3220', skin: '#a8703f', hat: 'cap', hatCol: '#553623', apron: '#8a6238', pants: '#3a3f5a' }], ['Lina Hanash', 26.5, true, { shirt: '#8a7ab4', hair: '#2a1c14', skin: '#f0c8a0', longHair: true, pants: '#3a3f5a' }], ['Yara Hanash', 23.5, false, { shirt: '#e0a83a', hair: '#6a4526', skin: '#d9a273', longHair: true, pants: '#7a3b32' }]]) {
         const x = px(xt), gy = up ? loftY : floorY;
         world.npcSpecs.push({ hall, gy, door: { x: x - 8, w: 0 }, x, lo: x - 6, hi: x + 8, pal, who: idx(n), look: n });
-        inter.push({ kind: 'talk', id: hall.id, who: idx(n), x: x - 6, y: gy - 32, w: 26, h: 32, label: 'Talk to ' + n });
       }
     }
     else if (hall.id !== 'majlis') {
       // everyone registered in this hall who is not the keeper gets a body, up to eight; the rest are on the hall's board
       const ros = OQ.rosterOf(hall.id), folk = ros.map((e, i) => [e, i]).filter(([e]) => e.n !== OQ.KEEPER[hall.id] && e.kind !== 'council').slice(0, 8);
       const SH = ['#b9523c', '#4f76a0', '#5f8f5a', '#cfa94e', '#7a62a8', '#3f9a94', '#e8dcc0', '#7a3b32', '#2a2a3a', '#c9773f'], HR = ['#2a1c14', '#4a3220', '#1c1c22', '#6a4526', '#c9c2b0', '#8a5a2a'], SK = ['#f0c8a0', '#d9a273', '#a8703f', '#7a4a2a'];
-      const spread = Math.max(2.4, (r.w - 12) / Math.max(1, folk.length));
       folk.forEach(([e, i], k) => {
         const s = hall.seed * 31 + i * 17, up = r.loft && k % 3 === 2, lo0 = up ? r.loft + 2 : 9, hi0 = r.w - 3;
         const x = px(lo0 + ((k + 0.5) / folk.length) * (hi0 - lo0)), gy = up ? loftY : floorY;
         const pal = { shirt: SH[s % SH.length], hair: HR[(s >> 2) % HR.length], skin: SK[(s >> 1) % 4], style: s % 4, longHair: s % 5 === 1, beard: s % 7 === 2 ? HR[(s >> 2) % HR.length] : null, scarf: s % 6 === 3 ? SH[(s + 3) % SH.length] : null, pants: ['#3a3f5a', '#4a3a2a', '#2c3350', '#5a4a3a'][s % 4] };
         world.npcSpecs.push({ hall, gy, door: { x: x - 8, w: 0 }, x, lo: x - 4, hi: x + 6, pal, who: i, look: e.n });
-        inter.push({ kind: 'talk', id: hall.id, who: i, x: x - 5, y: gy - 32, w: 24, h: 32, label: e.kind === 'lens' ? 'Talk with the bearer of the ' + e.n : 'Talk to ' + e.n });
       });
     }
-    if (!hall.exhibit) inter.push({ kind: 'talk', id: hall.id, who: world.npcSpecs[0].who, x: keeperX - 6, y: floorY - 32, w: 26, h: 32, label: 'Talk to ' + OQ.keeperName(hall), npc: true });
     world.tile = (tx, ty) => (tx < 0 || tx >= W || ty < 0 || ty >= H ? T.VOID : tiles[ty * W + tx]);
     world.solid = (tx, ty) => !!OQ.SOLID[world.tile(tx, ty)];
     world.hallRec = () => null;

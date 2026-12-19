@@ -133,7 +133,7 @@
   function liveRuns() {
     const out = new Map();
     for (const [id, r] of S.localRuns) out.set(r.hallId, id);
-    for (const r of S.runs.values()) if (S.db && !r.ended && !S.localRuns.has(r.runId) && Date.now() - Date.parse(r.startedAt || 0) < LIVE_MS) out.set(r.hallId, r.runId);
+    // An imported or remote ledger start is not a heartbeat. Only show verified in-page activity.
     return out;
   }
   function onData() {
@@ -198,9 +198,31 @@
   }
 
   // ---- hall ------------------------------------------------------------------
+  function returnToPixels() {
+    if (!OQ.block.active) return;
+    OQ.block.leave();
+    $('b-blocks').textContent = 'Blocks';
+  }
+  function enterHallPixels(id) {
+    returnToPixels();
+    G.travelTo(id);
+    return G.enter(id);
+  }
+  OQ.enterHallPixels = enterHallPixels;
   function vHall(v) {
     const h = OQ.hallById(v.id);
     if (h.exhibit) return OQ.views.nobel(v.from ? { kind: 'nobel', from: v.from } : { kind: 'nobel' });
+    if (h.quiet) {
+      const old = sorted(cases().filter((c) => OQ.hallOfCase(c).id === h.id));
+      return [head(h.name, 'A quiet stop. No tasks, model calls, or scores start here.'),
+        el('p', { text: h.id === 'tea' ? 'Sit for a moment. Leave when you like.' : 'Take a real break before heading back into the Village.' }),
+        el('div', { class: 'btns' },
+          OQ.hasInterior(h.id) && G.inside !== h.id ? el('button', { class: 'px', text: 'Go inside', onclick: () => { enterHallPixels(h.id); close(); } }) : null,
+          v.from ? back('Back', v.from) : null),
+        OQ.hallScenarioCard ? OQ.hallScenarioCard(h.id, v) : null,
+        old.length ? el('details', null, el('summary', { text: 'Cases already filed here (' + old.length + ')' }), el('div', { class: 'rows' }, old.map(caseRow))) : null,
+      ];
+    }
     const lens = lensOf(h), live = liveRuns().get(h.id);
     const list = sorted(h.all ? cases() : cases().filter((c) => OQ.hallOfCase(c).id === h.id));
     const asks = [...S.asks.values()].filter((a) => a.hallId === h.id).slice(0, 5);
@@ -209,7 +231,7 @@
     if (v.editLens) {
       out.push(el('div', { class: 'field' }, el('label', { for: 'lens-text', text: 'What should this hall look for?' }), el('textarea', { id: 'lens-text', value: lens.text }), el('div', { class: 'btns' }, el('button', { class: 'px gold', text: 'Save lens', onclick: async () => { const t = $('lens-text').value.trim().slice(0, 800); if (t) await save('halls', h.id, { v: 1, lens: t, updatedAt: nowISO() }); open({ kind: 'hall', id: h.id }); } }), el('button', { class: 'px', text: 'Cancel', onclick: () => open({ kind: 'hall', id: h.id }) }))));
     }
-    out.push(el('div', { class: 'btns' }, el('button', { class: 'px gold', text: 'Ask through this lens', onclick: () => openAsk({ hallId: h.id }) }), !v.editLens ? el('button', { class: 'px', text: 'Edit lens', disabled: !canEdit('halls'), onclick: () => open({ kind: 'hall', id: h.id, editLens: true }) }) : null, OQ.hasInterior(h.id) && G.inside !== h.id ? el('button', { class: 'px', text: 'Go inside', onclick: () => { G.travelTo(h.id); G.enter(h.id); close(); } }) : null, el('button', { class: 'px', text: 'Walk here', onclick: () => { G.travelTo(h.id); close(); } }), v.from ? back('Back', v.from) : null));
+    out.push(el('div', { class: 'btns' }, el('button', { class: 'px gold', text: 'Ask through this lens', onclick: () => openAsk({ hallId: h.id }) }), !v.editLens ? el('button', { class: 'px', text: 'Edit lens', disabled: !canEdit('halls'), onclick: () => open({ kind: 'hall', id: h.id, editLens: true }) }) : null, OQ.hasInterior(h.id) && G.inside !== h.id ? el('button', { class: 'px', text: 'Go inside', onclick: () => { enterHallPixels(h.id); close(); } }) : null, el('button', { class: 'px', text: 'Walk here', onclick: () => { returnToPixels(); G.travelTo(h.id); close(); } }), v.from ? back('Back', v.from) : null));
     if (h.id === 'chimera') out.push(el('div', { class: 'btns' }, el('button', { class: 'px gold', text: 'Control room', onclick: () => open({ kind: 'auto' }) }), el('button', { class: 'px', text: 'Inbox', onclick: () => open({ kind: 'inbox' }) }), el('button', { class: 'px', text: "Today's brief", onclick: () => open({ kind: 'brief' }) }), el('button', { class: 'px', text: 'Scoreboards', onclick: () => open({ kind: 'score' }) })));
     if (h.id === 'artists') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Rotating gallery', onclick: () => open({ kind: 'village-gallery', from: v }) })));
     if (h.id === 'maestro') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Village playlist', onclick: () => open({ kind: 'village-playlist', from: v }) })));
@@ -220,6 +242,7 @@
     if (h.id === 'observatory') out.push(el('p', { class: 'note', text: 'Questions asked here go out with web search and without any of your case data.' }));
     if (h.id === 'square' || h.id === 'chimera') out.push(el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Convene the halls', onclick: () => open({ kind: 'convene' }) })));
     if (h.id === 'square') out.push(el('p', { class: 'note', text: 'Bring one claim. The courtyard returns: the claim, a counterexample, the impact if it is wrong, and the smallest repair.' }));
+    if (OQ.hallScenarioCard) out.push(OQ.hallScenarioCard(h.id, v));
     const ros = OQ.rosterOf(h.id);
     if (ros.length) out.push(el('h3', { text: `Who is here (${ros.length})` }), el('div', { class: 'rows' }, ros.map((x, i) => el('button', { class: 'row', onclick: () => { close(); openTalk(h.id, i); } }, tag(x.kind === 'lens' ? 'inferred' : x.kind === 'council' ? 'CHECK' : 'DECIDE', x.kind === 'lens' ? 'lens' : x.kind === 'council' ? 'council' : 'villager'), el('span', { class: 't' }, x.n + (x.role ? ' \u00b7 ' + x.role : ''), el('small', { text: x.how + (x.push ? ' Push back: it ' + x.push + '.' : '') }))))), el('p', { class: 'note', text: 'Pick one to talk through it. A lens named after a person is a method; nobody here speaks as that person.' }));
     out.push(el('h3', { text: h.all ? 'Every case, most urgent first' : 'Cases in this hall' }));
@@ -303,11 +326,11 @@
   }
 
   // ---- ask -------------------------------------------------------------------
-  function openAsk(o) { o = o || {}; if (!askState.running) { if (o.hallId) askState.hallId = o.hallId; else { const n = G.near && G.near(); if (n && n.kind === 'hall' && !OQ.hallById(n.id)?.exhibit) askState.hallId = n.id; } askState.workId = o.workId || null; if (o.mode) askState.mode = o.mode; if (o.q) askState.q = o.q; if (o.hallId || o.q) { askState.out = ''; askState.err = ''; askState.sources = []; askState.runId = null; } } open({ kind: 'ask' }); const q = $('ask-q'); if (q && !askState.running) q.focus(); }
+  function openAsk(o) { o = o || {}; const direct = OQ.hallById(o.hallId || G.nearHall()); if (direct?.quiet) { open({ kind: 'hall', id: direct.id }); return; } if (!askState.running) { if (o.hallId) askState.hallId = o.hallId; else { const n = G.near && G.near(); if (n && n.kind === 'hall' && OQ.canAssignHall(OQ.hallById(n.id))) askState.hallId = n.id; } askState.workId = o.workId || null; if (o.mode) askState.mode = o.mode; if (o.q) askState.q = o.q; if (o.hallId || o.q) { askState.out = ''; askState.err = ''; askState.sources = []; askState.runId = null; } } open({ kind: 'ask' }); const q = $('ask-q'); if (q && !askState.running) q.focus(); }
   OQ.openAsk = openAsk;
   function buildPrompt(A, short) {
     A = A || askState;
-    const h = OQ.hallById(A.hallId) || OQ.hallById('chimera'), lens = lensOf(h), sc = score(), c = A.workId && caseById(A.workId), m = A.mode;
+    const h = OQ.hallById(A.hallId) || OQ.hallById('chimera'), lens = lensOf(h), c = A.workId && caseById(A.workId), m = A.mode;
     const rules = [
       'You are answering inside OQ Village, one person\'s private decision desk. This is one call by one worker. A hall is a lens, not a separate reviewer.',
       'Rules:',
@@ -329,12 +352,11 @@
     const brief = 'Reply as the keeper of this hall, speaking to someone walking past. At most 80 words. The first sentence is the verdict. Label a guess as inferred. End with one line: NEXT MOVE: one action.';
     if (h.web) return { web: true, text: [rules[0], 'Lens: ' + h.name + '. ' + lens.text, 'Use web search. Separate what the sources say from what you infer. Name each source. If the sources disagree or are thin, say so.', short ? 'Plain text only. At most 90 words. Say what the sources say, then what is still unknown.' : 'Plain text only, short sentences. Shape:\nANSWER: two to four sentences.\nWHAT THE SOURCES SAY: up to five lines.\nWHAT IS STILL UNKNOWN: one or two lines.', 'Question: ' + A.q].join('\n\n') };
     const personal = h.id === 'tea' || h.id === 'hanash' || h.id === 'kettle';
-    const ctx = [
-      'About the person: a statistician and Python programmer who keeps three scoreboards apart: cash (money collected, then net dollars per hour), Nabu (what a person can do on the live product without the founder there), and research and art (problems nobody has answered). Terse. Wants ambitious thinking and narrow execution.',
-      `Scoreboards now: cash cleared $${sc.cashCleared || 0}; warm asks sent ${sc.asksSent || 0} of ${sc.asksGoal || 10}; warm contacts on file ${sc.contacts || 0}; Nabu reuse by someone else ${sc.nabuReuse || 0}; target ${sc.targetAmount || 'not set'} by ${sc.targetDate || 'not set'}.`,
-      'Open cases (JSON): ' + JSON.stringify(sorted(cases()).filter((x) => x.status !== 'DONE').map((x) => ({ id: x.workId, title: x.title, status: x.status, next: x.next, needs: x.needs || undefined, source: x.source }))),
-    ];
-    if (c) ctx.push('Case in focus (JSON): ' + JSON.stringify({ title: c.title, status: c.status, next: c.next, needs: c.needs, claims: c.claims, challenge: c.challenge, verify: c.verify, receipt: c.receipt || null, source: c.source }));
+    const ctx = [];
+    const related = c && (h.all || OQ.hallOfCase(c).id === h.id);
+    if (related) ctx.push('Case in focus (JSON): ' + JSON.stringify({ title: c.title, status: c.status, next: c.next, needs: c.needs,
+      claims: (c.claims || []).map(({text,status}) => ({text,status})), challenge: c.challenge, verify: c.verify, source: c.source }));
+    else ctx.push('No saved case or scoreboard is attached. Use only this question.');
     const parts = [rules.join('\n'), 'Lens: ' + h.name + '. ' + lens.text].concat(personal ? ['This is a personal question. Answer it personally and plainly, as a thoughtful friend would. No productivity plan, no list unless asked.'] : ctx, personal ? [] : [short ? brief : fmt], ['Question: ' + A.q]);
     return { web: false, text: parts.join('\n\n') };
   }
@@ -358,6 +380,7 @@
       text = (res && res.text) || text; sources = (res && res.sources) || [];
     } catch (e) { text = (e && e.text) || text; err = e && e.code === 'not_granted' ? 'Claude was not allowed for this page, so nothing was asked.' : e && e.code === 'rate_limited' ? 'Rate limited. Wait a minute, then ask again.' : e && e.name === 'AbortError' ? 'Stopped.' : 'The call failed: ' + ((e && (e.message || e.code)) || 'unknown error'); }
     finally { S.localRuns.delete(runId); busy = false; abort = null; }
+    if (!err && (typeof text !== 'string' || !text.trim())) { text = ''; err = 'No answer came back.'; }
     const endedAt = nowISO();
     await save('runs', runId, Object.assign({}, run, { ended: true, endedAt, ms: Date.now() - started, receipt: err ? { kind: 'failed', note: err } : { kind: 'answer', chars: text.length, sources: sources.length } }));
     if (!err && text && o.q) await save('asks', runId, { v: 1, runId, hallId: h.id, workId: o.workId || null, mode: o.mode || 'answer', via: o.via || 'desk', q: o.q, a: text.slice(0, 12000), sources: sources.slice(0, 12).map((x) => ({ url: String(x.url || ''), title: String(x.title || '') })), at: endedAt });
@@ -384,6 +407,7 @@
   }
   async function fileAsCaseInner() {
     const t = askState.out, h = OQ.hallById(askState.hallId), allowed = ['reported', 'inferred', 'unknown', 'contradicted'];
+    if (!OQ.canAssignHall(h)) return toast('This destination does not accept cases.');
     const claims = (section(t, 'CLAIMS').match(/^\s*-\s*\[(\w+)\]\s*(.+)$/gm) || []).map((line) => { const m = /\[(\w+)\]\s*(.+)$/.exec(line); const s = m[1].toLowerCase(); return { text: m[2].trim(), status: allowed.includes(s) ? s : s === 'observed' ? 'reported' : 'inferred', src: 'claude, ' + askState.runId }; }).slice(0, 6);
     const id = rid('case');
     await adoptBundled();
@@ -406,7 +430,7 @@
   function vAsk() {
     const h = OQ.hallById(askState.hallId) || OQ.hallById('chimera'), lens = lensOf(h), c = askState.workId && caseById(askState.workId), mode = OQ.MODES.find((m) => m.id === askState.mode) || OQ.MODES[0];
     const out = [head('Ask', ['One call to Claude, through one lens. ', askState.running ? tag('live', 'live ' + String(askState.runId).slice(-5)) : tag('', 'idle')])];
-    out.push(el('div', { class: 'field' }, el('label', { for: 'ask-hall', text: 'Lens' }), el('select', { id: 'ask-hall', disabled: askState.running, onchange: (e) => { askState.hallId = e.target.value; askState.q = $('ask-q').value; render(); } }, OQ.HALLS.map((x) => el('option', { value: x.id, text: x.name, selected: x.id === h.id })))), el('p', { class: 'note', text: lens.text + (h.web ? ' Your case data is not sent from this hall.' : '') }));
+    out.push(el('div', { class: 'field' }, el('label', { for: 'ask-hall', text: 'Lens' }), el('select', { id: 'ask-hall', disabled: askState.running, onchange: (e) => { askState.hallId = e.target.value; askState.q = $('ask-q').value; render(); } }, OQ.HALLS.filter(OQ.canAssignHall).map((x) => el('option', { value: x.id, text: x.name, selected: x.id === h.id })))), el('p', { class: 'note', text: lens.text + (h.web ? ' Your case data is not sent from this hall.' : '') }));
     if (c) out.push(el('p', null, tag(c.status, 'case in focus'), ' ' + c.title + ' ', el('button', { class: 'chip', text: 'drop', onclick: () => { askState.workId = null; askState.q = $('ask-q').value; render(); } })));
     if (!h.web) out.push(el('div', { class: 'lab', text: 'Mode' }), el('div', { class: 'chips', style: 'margin:6px 0 2px' }, OQ.MODES.map((m) => el('button', { class: 'chip', 'aria-pressed': String(m.id === mode.id), disabled: askState.running, text: m.label, onclick: () => { askState.mode = m.id; askState.q = $('ask-q').value; render(); } }))), el('p', { class: 'note', text: mode.hint }));
     out.push(el('div', { class: 'field' }, el('label', { for: 'ask-q', text: 'Your question' }), el('textarea', { id: 'ask-q', value: askState.q, placeholder: 'What should I do first today?', oninput: (e) => { askState.q = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runAsk(); } })));
@@ -480,13 +504,13 @@
   }
   function vMap() {
     const live = liveRuns();
-    return [head('The road', OQ.VILLAGE_HALLS.length + ' halls, west to east. Pick one to walk there.'), el('div', { class: 'rows' }, OQ.VILLAGE_HALLS.map((h) => { const k = G.counts.get(h.id) || { open: 0 }; return el('button', { class: 'row', onclick: () => { G.travelTo(h.id); close(); } }, live.has(h.id) ? tag('live', 'live') : k.open ? tag(k.DECIDE ? 'DECIDE' : k.WAITING ? 'WAITING' : 'CHECK', k.open + ' open') : tag('', 'quiet'), el('span', { class: 't' }, h.name, el('small', { text: lensOf(h).text }))); }))];
+    return [head('The road', OQ.VILLAGE_HALLS.length + ' halls, west to east. Pick one to walk there.'), el('div', { class: 'rows' }, OQ.VILLAGE_HALLS.map((h) => { const k = G.counts.get(h.id) || { open: 0 }; return el('button', { class: 'row', onclick: () => { returnToPixels(); G.travelTo(h.id); close(); } }, live.has(h.id) ? tag('live', 'live') : k.open ? tag(k.DECIDE ? 'DECIDE' : k.WAITING ? 'WAITING' : 'CHECK', k.open + ' open') : tag('', 'quiet'), el('span', { class: 't' }, h.name, el('small', { text: lensOf(h).text }))); }))];
   }
   function vRuns() {
     const rows = [...S.runs.values()].sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
     const ok = canEdit('runs');
     return [head('Run ledger', 'Every call this page made to Claude. A run with no end and no heartbeat is unknown, not live.'),
-      rows.length ? el('div', { class: 'rows' }, rows.map((r) => { const local = S.localRuns.has(r.runId), age = Date.now() - Date.parse(r.startedAt || 0), state = r.ended ? (r.receipt && r.receipt.kind === 'failed' ? 'failed' : 'ended') : local || age < LIVE_MS ? 'live' : 'stale'; return el('div', { class: 'row' }, tag(state === 'live' ? 'live' : state === 'stale' || state === 'failed' ? 'warn' : '', state), el('span', { class: 't' }, r.runId, el('small', { text: `${(OQ.hallById(r.hallId) || {}).name || r.hallId} \u00b7 ${r.mode || ''} \u00b7 started ${short(r.startedAt)}${r.ms ? ' \u00b7 ' + (r.ms / 1000).toFixed(1) + ' s' : ''}${r.receipt && r.receipt.chars ? ' \u00b7 ' + r.receipt.chars + ' chars' : ''}${state === 'stale' ? ' \u00b7 never reported an end' : ''}` })), state === 'stale' ? el('button', { class: 'chip', disabled: !ok, text: 'mark ended, outcome unknown', onclick: () => save('runs', r.runId, Object.assign({}, r, { ended: true, endedAt: nowISO(), receipt: { kind: 'failed', note: 'closed by hand, outcome unknown' } })) }) : S.asks.has(r.runId) ? el('button', { class: 'chip', text: 'read', onclick: () => open({ kind: 'answer', id: r.runId, from: { kind: 'runs' } }) }) : null); })) : el('p', { class: 'sub', text: 'No runs yet. Ask something and the first record appears here.' }),
+      rows.length ? el('div', { class: 'rows' }, rows.map((r) => { const local = S.localRuns.has(r.runId), age = Date.now() - Date.parse(r.startedAt || 0), state = r.ended ? (['failed','unknown'].includes(r.receipt?.kind) ? r.receipt.kind : 'ended') : local ? 'live' : age >= 0 && age < LIVE_MS ? 'unconfirmed' : 'stale'; return el('div', { class: 'row' }, tag(state === 'live' ? 'live' : ['stale','failed','unconfirmed','unknown'].includes(state) ? 'warn' : '', state), el('span', { class: 't' }, r.runId, el('small', { text: `${(OQ.hallById(r.hallId) || {}).name || r.hallId} \u00b7 ${r.mode || ''} \u00b7 started ${short(r.startedAt)}${r.ms ? ' \u00b7 ' + (r.ms / 1000).toFixed(1) + ' s' : ''}${r.receipt && r.receipt.chars ? ' \u00b7 ' + r.receipt.chars + ' chars' : ''}${state === 'stale' ? ' \u00b7 never reported an end' : ''}` })), state === 'stale' ? el('button', { class: 'chip', disabled: !ok, text: 'mark ended, outcome unknown', onclick: () => save('runs', r.runId, Object.assign({}, r, { ended: true, endedAt: nowISO(), receipt: { kind: 'unknown', note: 'closed by hand, outcome unknown' } })) }) : S.asks.has(r.runId) ? el('button', { class: 'chip', text: 'read', onclick: () => open({ kind: 'answer', id: r.runId, from: { kind: 'runs' } }) }) : null); })) : el('p', { class: 'sub', text: 'No runs yet. Ask something and the first record appears here.' }),
       el('div', { class: 'btns' }, back('Vault', { kind: 'hall', id: 'vault' }))];
   }
   function vDrafts() {
@@ -543,13 +567,14 @@
   function openTalk(hallId, who) {
     const destination = hallId || G.nearHall();
     if (OQ.hallById(destination)?.exhibit) { open({ kind: 'nobel' }); return; }
+    if (OQ.hallById(destination)?.quiet) { $('talk').classList.remove('on'); open({ kind: 'hall', id: destination }); return; }
     if (current) close();
     if (!talk.running) { talk.hallId = hallId || G.nearHall() || 'chimera'; talk.who = who != null && who >= 0 && OQ.rosterOf(talk.hallId)[who] && OQ.rosterOf(talk.hallId)[who].n !== OQ.KEEPER[talk.hallId] ? who : -1; }
     $('talk').classList.add('on'); $('help') && $('help').remove(); talk.err = ''; talkPaint(); if (!coarseT) $('talk-q').focus();
   }
   const coarseT = matchMedia('(pointer: coarse)').matches;
   OQ.openTalk = openTalk;
-  setInterval(() => { if (!$('talk').classList.contains('on') || talk.running) return; const id = G.nearHall(); if (id && !OQ.hallById(id)?.exhibit && id !== talk.hallId) { talk.hallId = id; talk.who = -1; talk.err = ''; talkPaint(); } }, 400);
+  setInterval(() => { if (!$('talk').classList.contains('on') || talk.running) return; const id = G.nearHall(); if (id && OQ.canAssignHall(OQ.hallById(id)) && id !== talk.hallId) { talk.hallId = id; talk.who = -1; talk.err = ''; talkPaint(); } }, 400);
   $('talk-lens').addEventListener('change', (e) => { if (talk.running) return; talk.who = Number(e.target.value); talk.err = ''; talkPaint(); });
   async function say(line) {
     line = (line || '').trim().slice(0, 2000); if (!line || talk.running) return;
@@ -585,17 +610,18 @@
 
   // ---- convene: every hall works one question, in turn, each reading the halls before it ----
   const conv = { q: '', running: false, stop: false, notes: [], synth: '', err: '', at: null, audit: false };
+  const convenableHalls = () => OQ.HALLS.filter((h) => !h.quiet);
   const AUDIT_Q = 'Rate your own environment, and whether this village could function on its own without its owner supervising.';
   // what is true of the village, computed, so no hall has to guess
   function villageFacts() {
-    const list = cases(), sc = score(), claims = list.flatMap((c) => c.claims || []);
+    const list = cases(), claims = list.flatMap((c) => c.claims || []);
     return [
       'The village is a web page. Nothing in it runs unless its owner has the page open.',
       'A villager speaks only when the owner clicks or types. Each line is one call to Claude. No villager can start work, wake another hall, keep a schedule, or check on anything while the owner is away.',
       'No hall can send, post, pay, book, or reach any outside system. Drafts stay drafts until the owner sends them. Only the Observatory can search the web, and only when asked.',
       `Memory: cases, scoreboards, drafts, run records and conversations persist in the page's store (${S.conn==='shared'?'shared, revisioned':S.db ? 'connected' : 'browser-local, not synced'}). A villager recalls only the last 12 lines of a conversation.`,
       `Work on the books: ${list.filter((c) => c.status !== 'DONE').length} open cases; ${list.filter((c) => c.status === 'WAITING').length} are waiting on the owner; ${list.filter((c) => c.source === 'fixture').length} hold placeholder data; ${list.filter((c) => c.receipt).length} have a receipt. Of ${claims.length} claims, ${claims.filter((k) => k.status === 'observed').length} were observed at the source.`,
-      `Ledger: ${S.runs.size >= 60 ? 'at least 60' : S.runs.size} calls to Claude on record. Cash cleared $${sc.cashCleared || 0}. Warm asks sent ${sc.asksSent || 0} of ${sc.asksGoal || 10}.`,
+      `Ledger: ${S.runs.size >= 60 ? 'at least 60' : S.runs.size} browser run records. A record is not a verified case outcome.`,
       `The village has ${OQ.HALLS.length} halls, furnished rooms, a newspaper, strays and music. None of that changes what the halls can do.`,
     ];
   }
@@ -606,14 +632,13 @@
     const q = audit ? AUDIT_Q : ($('conv-q').value || '').trim(); if (!q || conv.running) return;
     Object.assign(conv, { q, running: true, stop: false, notes: [], synth: '', err: '', at: nowISO(), audit, swarm, voices: 0 }); render();
     const facts = villageFacts();
-    const open_ = sorted(cases()).filter((c) => c.status !== 'DONE').map((c) => ({ title: c.title, status: c.status, next: c.next, hall: OQ.hallOfCase(c).name, placeholder: c.source === 'fixture' || undefined })), sc = score();
-    for (const h of OQ.HALLS) {
+    for (const h of convenableHalls()) {
       if (conv.stop) break;
       const before = conv.notes.filter((n) => n.text && !/^nothing from here/i.test(n.text)).slice(-8).map((n) => `${OQ.hallById(n.hallId).name}: ${n.text.slice(0, 240)}`).join('\n');
       const ke = OQ.keeperEntry(h.id);
       const ros = OQ.rosterOf(h.id);
-      const swarmPrompt = swarm ? [`You are writing for every voice registered in ${h.name} in OQ Village, one person's private decision desk. This is one call speaking as several villagers, so their agreement is not independent evidence.`, 'The voices, each with its registered personality:\n' + (ros.length ? ros : [{ n: OQ.keeperName(h), role: '', how: lensOf(h).text, push: '' }]).map((x) => `- ${x.n}${x.role ? ' (' + x.role + ')' : ''}: ${x.how}`).join('\n'), 'Rules: invent no facts about the person\'s real life. Placeholder cases are not evidence. A lens that carries a real person\'s name is a method: write what that lens notices, never as that person, and never quote them. Plain text, no markdown.', h.web ? '' : `Scoreboards: cash cleared $${sc.cashCleared || 0}; asks sent ${sc.asksSent || 0} of ${sc.asksGoal || 10}. Open cases (JSON): ${JSON.stringify(open_)}`, before ? 'What earlier halls said:\n' + before : '', 'Write exactly one line for each voice above, in that voice\'s temperament, in the same order, in this shape:\nName: what this voice sees or would do, in at most 22 words.\nNothing before or after the lines.', 'The question: ' + q].filter(Boolean).join('\n\n') : null;
-      const prompt = swarm ? swarmPrompt : audit ? [`You are ${OQ.keeperName(h)} of ${h.name}, a villager in OQ Village, which is one person's private decision desk built as a pixel village. You are a fictional character voiced by Claude.`, ke ? `Your personality, as registered: ${ke.how}` : '', `Your trade: ${lensOf(h).text}`, 'These are the facts of the village. They are true whether or not you like them:\n- ' + facts.join('\n- '), before ? 'What the halls before you said:\n' + before : 'You speak first.', 'The owner has asked every hall to rate two things, honestly, from where it stands. Do not flatter the owner or the village. A village that only moves when its owner clicks is not autonomous, however nice the rooms are. Answer in exactly this shape, in your own voice, plain text:\nENVIRONMENT: n/10. One sentence on your room, your tools, and what you can and cannot reach.\nAUTONOMY: n/10. One sentence on whether the village could function without its owner supervising.\nNEED: the one thing that would raise your lower score.'].filter(Boolean).join('\n\n') : [`You are ${OQ.keeperName(h)} of ${h.name} in OQ Village, one person's private decision desk. The whole village has been convened on one question. This is one worker speaking through many lenses in turn, so agreement between halls is not independent evidence.`, `Your lens: ${lensOf(h).text}`, OQ.rosterOf(h.id).length ? 'The lenses registered in your hall: ' + OQ.rosterOf(h.id).map((x) => x.n + (x.role ? ' (' + x.role + ')' : '')).join('; ') + '. Use the one or two that bite on this question and name them as lenses. A lens named after a person is a method: never speak as that person or quote them.' : '', 'Rules: invent no facts about the person\'s real life. Placeholder cases are not evidence. Mark a guess as inferred. Plain text, no markdown.', h.web ? '' : `Scoreboards: cash cleared $${sc.cashCleared || 0}; asks sent ${sc.asksSent || 0} of ${sc.asksGoal || 10}. Open cases (JSON): ${JSON.stringify(open_)}`, before ? 'What the halls before you said:\n' + before : 'You speak first.', 'Add only what your lens sees that the others have not said, in at most 55 words. Build on, or disagree with, one earlier hall by name if you can. If your lens truly has nothing to add, say exactly: Nothing from here.', 'The question: ' + q].filter(Boolean).join('\n\n');
+      const swarmPrompt = swarm ? [`You are writing for every voice registered in ${h.name} in OQ Village, one person's private decision desk. This is one call speaking as several villagers, so their agreement is not independent evidence.`, 'The voices, each with its registered personality:\n' + (ros.length ? ros : [{ n: OQ.keeperName(h), role: '', how: lensOf(h).text, push: '' }]).map((x) => `- ${x.n}${x.role ? ' (' + x.role + ')' : ''}: ${x.how}`).join('\n'), 'Rules: invent no facts about the person\'s real life. Placeholder cases are not evidence. A lens that carries a real person\'s name is a method: write what that lens notices, never as that person, and never quote them. Plain text, no markdown.', 'No saved cases or scoreboards are attached. Use only this question and the preceding hall responses.', before ? 'What earlier halls said:\n' + before : '', 'Write exactly one line for each voice above, in that voice\'s temperament, in the same order, in this shape:\nName: what this voice sees or would do, in at most 22 words.\nNothing before or after the lines.', 'The question: ' + q].filter(Boolean).join('\n\n') : null;
+      const prompt = swarm ? swarmPrompt : audit ? [`You are ${OQ.keeperName(h)} of ${h.name}, a villager in OQ Village, which is one person's private decision desk built as a pixel village. You are a fictional character voiced by Claude.`, ke ? `Your personality, as registered: ${ke.how}` : '', `Your trade: ${lensOf(h).text}`, 'These are the facts of the village. They are true whether or not you like them:\n- ' + facts.join('\n- '), before ? 'What the halls before you said:\n' + before : 'You speak first.', 'The owner has asked every hall to rate two things, honestly, from where it stands. Do not flatter the owner or the village. A village that only moves when its owner clicks is not autonomous, however nice the rooms are. Answer in exactly this shape, in your own voice, plain text:\nENVIRONMENT: n/10. One sentence on your room, your tools, and what you can and cannot reach.\nAUTONOMY: n/10. One sentence on whether the village could function without its owner supervising.\nNEED: the one thing that would raise your lower score.'].filter(Boolean).join('\n\n') : [`You are ${OQ.keeperName(h)} of ${h.name} in OQ Village, one person's private decision desk. The whole village has been convened on one question. This is one worker speaking through many lenses in turn, so agreement between halls is not independent evidence.`, `Your lens: ${lensOf(h).text}`, OQ.rosterOf(h.id).length ? 'The lenses registered in your hall: ' + OQ.rosterOf(h.id).map((x) => x.n + (x.role ? ' (' + x.role + ')' : '')).join('; ') + '. Use the one or two that bite on this question and name them as lenses. A lens named after a person is a method: never speak as that person or quote them.' : '', 'Rules: invent no facts about the person\'s real life. Placeholder cases are not evidence. Mark a guess as inferred. Plain text, no markdown.', 'No saved cases or scoreboards are attached. Use only this question and the preceding hall responses.', before ? 'What the halls before you said:\n' + before : 'You speak first.', 'Add only what your lens sees that the others have not said, in at most 55 words. Build on, or disagree with, one earlier hall by name if you can. If your lens truly has nothing to add, say exactly: Nothing from here.', 'The question: ' + q].filter(Boolean).join('\n\n');
       const note = { hallId: h.id, text: '', err: '' }; conv.notes.push(note); render();
       const r = await callClaude({ hallId: h.id, mode: 'convene', via: swarm ? 'swarm' : 'convene', prompt, tier: swarm ? 'default' : 'quick', onText: (t) => { note.text = t; const n = $('conv-' + h.id); if (n) n.textContent = t; } });
       note.text = r.text || note.text; note.err = r.err || ''; note.runId = r.runId; if (audit) { note.env = scoreOf(note.text, 'ENVIRONMENT'); note.auto = scoreOf(note.text, 'AUTONOMY'); } if (swarm) { note.voices = (note.text.match(/^[^\n:]{2,60}:\s*\S/gm) || []).length; conv.voices += note.voices; }
@@ -634,15 +659,16 @@
   }
   function vConvene(v) {
     const past = v.id ? S.collabs.get(v.id) : null, c = past ? { q: past.q, notes: past.notes || [], synth: past.synth, running: false, err: '', audit: past.kind === 'audit', swarm: past.kind === 'swarm', voices: past.voices, env: past.env, auto: past.auto } : conv;
-    const out = [head('Convene the halls', 'One question. Every hall answers in turn through its own lens, each reading the halls before it. Then Chimera sums up.')];
+    const halls = convenableHalls(), voices = halls.reduce((a, h) => a + (OQ.rosterOf(h.id).length || 1), 0);
+    const out = [head('Convene the halls', 'One question. Each work hall answers in turn through its own lens. Quiet rooms and exhibits do not participate. Then Chimera sums up.')];
     if (!past) out.push(el('div', { class: 'field' }, el('label', { for: 'conv-q', text: 'The question for the whole village' }), el('textarea', { id: 'conv-q', value: conv.q, disabled: conv.running, placeholder: 'What is the one thing I should finish this week?', oninput: (e) => { if (!conv.running) conv.q = e.target.value; } })),
-      el('div', { class: 'btns' }, conv.running ? el('button', { class: 'px', text: 'Stop after this hall', onclick: () => { conv.stop = true; } }) : el('button', { class: 'px gold', text: 'Convene all ' + OQ.HALLS.length + ' halls', disabled: !S.sample, onclick: () => runConvene(false) }), conv.running ? null : el('button', { class: 'px', text: 'Swarm all ' + Object.values(OQ.ROSTER).reduce((a, r) => a + r.entries.length, 0) + ' voices', disabled: !S.sample, onclick: () => runConvene(false, true) }), conv.running ? null : el('button', { class: 'px', text: 'Have the village rate itself', disabled: !S.sample, onclick: () => runConvene(true) }), el('span', { class: 'note', text: S.sample ? `That is ${OQ.HALLS.length + 1} calls to Claude, one after another. Each gets a run record.` : 'Convening works on the saved page.' })));
+      el('div', { class: 'btns' }, conv.running ? el('button', { class: 'px', text: 'Stop after this hall', onclick: () => { conv.stop = true; } }) : el('button', { class: 'px gold', text: 'Convene all ' + halls.length + ' work halls', disabled: !S.sample, onclick: () => runConvene(false) }), conv.running ? null : el('button', { class: 'px', text: 'Swarm all ' + voices + ' voices', disabled: !S.sample, onclick: () => runConvene(false, true) }),  el('span', { class: 'note', text: S.sample ? `That is ${halls.length + 1} calls to Claude, one after another. Each gets a run record.` : 'No model provider is connected here.' })));
     else out.push(el('div', { class: 'next' }, el('small', { text: 'The question, ' + short(past.at) }), past.q));
     if (c.err) out.push(el('div', { class: 'warnbox', text: c.err }));
-    if (c.audit) { const sc = (v) => (v == null ? '\u2013' : v.toFixed(1)), live = c.running ? { env: mean(c.notes.map((n) => n.env).filter((x) => x != null)), auto: mean(c.notes.map((n) => n.auto).filter((x) => x != null)) } : c; out.push(el('h3', { text: 'How the village rates itself' }), el('div', { class: 'grid3' }, el('div', { class: 'card' }, el('h3', { text: 'Environment' }), el('div', { class: 'big', text: sc(live.env) + ' / 10' }), el('p', { class: 'note', text: 'Rooms, tools, and what a hall can reach.' })), el('div', { class: 'card' }, el('h3', { text: 'Runs without you' }), el('div', { class: 'big', text: sc(live.auto) + ' / 10' }), el('p', { class: 'note', text: 'Whether the village could function unsupervised.' }))), el('h3', { text: 'What is true, whatever the scores say' }), el('ul', null, villageFacts().map((f) => el('li', { text: f }))), el('p', { class: 'note', text: 'The scores are opinions from one worker speaking through each hall in turn. The list above is computed.' })); }
-    if (c.synth || (c.running && c.notes.length === OQ.HALLS.length)) out.push(el('h3', { text: "Chimera's summary" }), el('div', { class: 'answer', id: 'conv-synth', text: c.synth || 'Thinking...' }), el('p', { class: 'note', text: 'One worker voiced every hall in sequence. Agreement between halls is not independent evidence.' }),
+    if (c.audit) { const sc = (v) => (v == null ? '\u2013' : v.toFixed(1)), live = c.running ? { env: mean(c.notes.map((n) => n.env).filter((x) => x != null)), auto: mean(c.notes.map((n) => n.auto).filter((x) => x != null)) } : c; out.push(el('h3', { text: 'How the village rates itself' }), el('div', { class: 'grid3' }, el('div', { class: 'card' }, el('h3', { text: 'Environment' }), el('div', { class: 'big', text: sc(live.env) + ' / 10' }), el('p', { class: 'note', text: 'Rooms, tools, and what a hall can reach.' })), el('div', { class: 'card' }, el('h3', { text: 'Runs without you' }), el('div', { class: 'big', text: sc(live.auto) + ' / 10' }), el('p', { class: 'note', text: 'Whether the village could function unsupervised.' }))), el('h3', { text: 'What is true, whatever the scores say' }), el('ul', null, villageFacts().map((f) => el('li', { text: f }))), el('p', { class: 'note', text: 'Historical model opinions, not release scores. A hall needs independent evidence for each dimension.' })); }
+    if (c.synth || (c.running && c.notes.length === halls.length)) out.push(el('h3', { text: "Chimera's summary" }), el('div', { class: 'answer', id: 'conv-synth', text: c.synth || 'Thinking...' }), el('p', { class: 'note', text: 'One worker voiced every hall in sequence. Agreement between halls is not independent evidence.' }),
       !c.running ? el('div', { class: 'btns' }, el('button', { class: 'px', text: 'Copy', onclick: (e) => copyText(c.synth, e.currentTarget) }), el('button', { class: 'px', text: 'File as a case', disabled: !canEdit('cases'), onclick: () => { Object.assign(askState, { q: c.q, out: c.synth.replace(/^NOBODY KNOWS:/m, 'CHEAPEST OBSERVATION:').replace(/^SPLIT:/m, 'STRONGEST CHALLENGE:'), hallId: 'chimera', runId: 'convene' }); fileAsCase(); } })) : null);
-    if (c.notes.length) out.push(el('h3', { text: `The halls (${c.notes.length} of ${OQ.HALLS.length})` + (c.swarm ? ` \u00b7 ${c.voices || 0} voices` : '') }), el('div', { class: 'rows' }, c.notes.map((n) => el('div', { class: 'row' }, tag(n.err ? 'warn' : /^nothing from here/i.test(n.text || '') ? '' : 'inferred', ((OQ.hallById(n.hallId) || {}).name || n.hallId) + (n.env != null || n.auto != null ? ' \u00b7 ' + (n.env == null ? '?' : n.env) + ' / ' + (n.auto == null ? '?' : n.auto) : '')), el('span', { class: 't', id: 'conv-' + n.hallId, style: 'white-space:pre-wrap', text: n.err || n.text || '...' })))));
+    if (c.notes.length) out.push(el('h3', { text: (past ? `The halls (${c.notes.length} recorded)` : `The halls (${c.notes.length} of ${halls.length})`) + (c.swarm ? ` \u00b7 ${c.voices || 0} voices` : '') }), el('div', { class: 'rows' }, c.notes.map((n) => el('div', { class: 'row' }, tag(n.err ? 'warn' : /^nothing from here/i.test(n.text || '') ? '' : 'inferred', ((OQ.hallById(n.hallId) || {}).name || n.hallId) + (n.env != null || n.auto != null ? ' \u00b7 ' + (n.env == null ? '?' : n.env) + ' / ' + (n.auto == null ? '?' : n.auto) : '')), el('span', { class: 't', id: 'conv-' + n.hallId, style: 'white-space:pre-wrap', text: n.err || n.text || '...' })))));
     const olds = [...S.collabs.values()].filter((x) => !past || x.id !== past.id).slice(0, 5);
     if (olds.length) out.push(el('h3', { text: 'Earlier rounds' }), el('div', { class: 'rows' }, olds.map((x) => el('button', { class: 'row', onclick: () => open({ kind: 'convene', id: x.id }) }, tag('', short(x.at)), el('span', { class: 't', text: x.q })))));
     if (past) out.push(el('div', { class: 'btns' }, back('New round', { kind: 'convene' })));
@@ -651,16 +677,23 @@
 
   // ---- atlas: the whole road, zoomed out, click any hall ---------------------
   function vAtlas() {
-    const maxW = Math.max(300, Math.min(1560, dim.clientWidth - (dim.clientWidth < 560 ? 28 : 72))), a = G.atlas(maxW), live = liveRuns();
+    const style = getComputedStyle(board);
+    const maxW = Math.max(212, Math.min(1560, Math.floor(board.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4)));
+    const a = G.atlas(maxW), live = liveRuns(), touch = matchMedia('(pointer: coarse), (max-width: 650px)').matches;
     const wrap = el('div', { class: 'atlaswrap', style: `width:${maxW}px;height:${a.height}px` });
     a.canvas.className = 'atlascv'; wrap.append(a.canvas);
     const go = (id) => open({ kind: 'hall', id, from: { kind: 'atlas' } });
-    a.canvas.addEventListener('click', (e) => { const r = a.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; const h = a.hits.find((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h); if (h) go(h.id); });
-    for (const t of a.hits) {
+    a.canvas.addEventListener('click', (e) => { const r = a.canvas.getBoundingClientRect(), x = (e.clientX - r.left) * a.canvas.width / r.width, y = (e.clientY - r.top) * a.canvas.height / r.height; const h = a.hits.find((t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h); if (h) go(h.id); });
+    if (!touch) for (const t of a.hits) {
       const h = OQ.hallById(t.id), k = G.counts.get(t.id) || { open: 0 };
       wrap.append(el('button', { class: 'atlaslab', style: `left:${Math.round(t.cx)}px;top:${Math.max(0, Math.round(t.top) - 24)}px`, onclick: () => go(t.id) }, h.name, live.has(t.id) ? el('i', { class: 'pip live', text: 'live' }) : null, ['DECIDE', 'WAITING', 'CHECK'].map((s) => (k[s] ? el('i', { class: 'pip ' + s, title: OQ.STATUS[s].word, text: String(k[s]) }) : null))));
     }
-    return [head('The whole road', 'Zoomed out, in daylight. Click a hall to open it. Green is decide now, orange is waiting on you, yellow is a next check.'), wrap,
+    const directory = touch ? el('div', { class: 'hall-touch-directory', role: 'group', 'aria-label': 'Village destinations' }, OQ.VILLAGE_HALLS.map((h) => {
+      const k = G.counts.get(h.id) || { open: 0 };
+      return el('button', { class: 'row', type: 'button', onclick: () => go(h.id) }, el('span', { class: 't', text: h.name }), live.has(h.id) ? tag('live', 'live') : k.open ? tag(k.DECIDE ? 'DECIDE' : k.WAITING ? 'WAITING' : 'CHECK', k.open + ' open') : null);
+    })) : null;
+    return [head('The whole road', 'Pick a hall to open it. Green is decide now, orange is waiting on you, yellow is a next check.'), directory,
+      touch ? el('details', { class: 'atlas-fold' }, el('summary', { text: 'See the pixel map' }), wrap) : wrap,
       el('div', { class: 'btns' }, el('button', { class: 'px', text: 'List of halls', onclick: () => open({ kind: 'map' }) }), el('button', { class: 'px', text: "Today's paper", onclick: () => open({ kind: 'paper' }) }))];
   }
 
@@ -676,8 +709,9 @@
   async function writeEditorial() {
     if (editing) return; editing = true; render();
     const f = paperFacts();
-    const facts = { date: new Date().toDateString(), cashCleared: f.sc.cashCleared || 0, asksSent: f.sc.asksSent || 0, asksGoal: f.sc.asksGoal || 10, warmContacts: f.sc.contacts || 0, target: f.sc.targetDate ? f.sc.targetAmount + ' by ' + f.sc.targetDate : 'not set', claimsByStatus: f.by, callsToClaudeToday: f.runsToday.length, unsentDrafts: f.drafts.length,
-      cases: f.list.map((c) => ({ title: c.title, status: c.status, next: c.next, needs: c.needs || undefined, placeholderData: c.source === 'fixture' || undefined })) };
+    // The on-screen paper stays local. A provider gets aggregate counts, not the private articles.
+    const facts = { date: new Date().toDateString(), claimsByStatus: f.by, callsRecordedToday: f.runsToday.length, unsentDrafts: f.drafts.length,
+      caseCounts: { decide: f.decide.length, waiting: f.wait.length, check: f.check.length, done: f.doneN, placeholders: f.list.filter((c) => c.source === 'fixture').length } };
     const prompt = 'You are the editor of a small village newspaper. The village is one person\'s private decision desk. Write today\'s editorial from the facts below and nothing else.\nRules: use only these facts. Invent no events, people, quotes or numbers. Fixture or placeholder cases are not news; say so if you mention them. Dry, plain, a little wry. No flattery. Plain text, no markdown.\nShape: the first line is a headline in capitals of at most eight words. Then 110 to 140 words in two short paragraphs. End with one line that starts "The paper\'s advice:" and names one action.\n\nFacts (JSON): ' + JSON.stringify(facts);
     const r = await callClaude({ hallId: 'square', mode: 'editorial', via: 'paper', prompt, tier: 'default' });
     editing = false;
@@ -703,7 +737,7 @@
     { const rp = S.meta.get('report'), work = cases().flatMap((c) => (c.log || []).filter((g) => g.by === 'village').map((g) => [g.at, c, g])).sort((a, b) => String(b[0]).localeCompare(String(a[0]))).slice(0, 4), asks = [...S.inbox.values()].filter((i) => i.state === 'open').length; if (work.length || rp) cols.push(art(`The village worked by itself${asks ? '; ' + asks + ' question' + (asks === 1 ? '' : 's') + ' for the owner' : ''}`, rp && rp.text ? el('p', { class: 'edtext', text: rp.text.slice(0, 600) }) : null, work.length ? el('ul', null, work.map(([at, c, g]) => el('li', null, link(c), ' \u2014 ' + ((OQ.hallById(g.hallId) || {}).name || 'village') + ', ' + short(at) + ': ' + g.text.slice(0, 140)))) : null, el('p', null, el('button', { class: 'plink', text: 'Open the inbox', onclick: () => open({ kind: 'inbox' }) }), ' \u00b7 ', el('button', { class: 'plink', text: 'Control room', onclick: () => open({ kind: 'auto' }) })), el('p', { class: 'fine', text: 'Work by the village is reasoning, not observation.' }))); }
     cols.push(art('Nabu', P(`${sc.nabuReuse || 0} people have reused it without the founder there. ${sc.nabuUrl ? 'Live at ' + sc.nabuUrl + '.' : 'The live address has not been given to the village.'}`)));
     cols.push(art('Weather', P(G.night > 0.6 ? 'Night over the road. Lamps lit, fireflies out.' : G.night > 0.15 ? 'Low sun over the mountains.' : 'Fair and clear over the mountains.')));
-    cols.push(el('article', { class: 'editorial' }, el('h4', { text: 'Editorial' }), ed && ed.editorial ? [el('p', { class: 'edtext', text: ed.editorial }), el('p', { class: 'fine', text: `Opinion, written by Claude on ${short(ed.at)} from the facts printed here (${ed.runId}). Not an observation.` })] : P('No editorial has been commissioned.'), paperErr ? el('p', { class: 'fine', text: paperErr }) : null,
+    cols.push(el('article', { class: 'editorial' }, el('h4', { text: 'Editorial' }), ed && ed.editorial ? [el('p', { class: 'edtext', text: ed.editorial }), el('p', { class: 'fine', text: `Opinion, written by Claude on ${short(ed.at)} from aggregate counts only (${ed.runId}). Not an observation.` })] : P('No editorial has been commissioned.'), paperErr ? el('p', { class: 'fine', text: paperErr }) : null,
       el('button', { class: 'pbtn', disabled: editing || !canEdit('meta'), text: editing ? 'The editor is writing...' : ed && ed.editorial ? 'Commission a new editorial' : "Commission today's editorial", onclick: () => { paperErr = ''; writeEditorial(); } })));
     return [el('div', { class: 'paper' }, el('button', { class: 'x', 'aria-label': 'Close', onclick: close, text: '\u00d7' }),
       el('div', { class: 'mast' }, el('h2', { id: 'board-title', text: 'The OQ Crier' }), el('div', { class: 'dateline' }, el('span', { text: d.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) }), el('span', { text: 'One road, ' + OQ.HALLS.length + ' halls' }), el('span', { text: (S.db && !usingBundled() ? 'Printed from the store at ' : 'Printed from the bundled snapshot at ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }))),
@@ -761,17 +795,20 @@
       el('button',{class:'px gold',text:'Approve and queue task',onclick:async()=>{try{let d=$('task-date').value;await sh.act('create',{id:crypto.randomUUID(),assignee:$('task-assignee').value,prompt:$('task-prompt').value.trim(),not_before:d?Date.parse(d)/1000:0});adoptShared(sh.data);render();}catch(e){toast(e.message);}}}),
       el('p',{class:'note',text:'Manual agents receive only the prompt you supply. API tasks remain queued unless model calls are explicitly enabled on the server. Acceptance does not apply edits.'}));
     out.push(el('h3',{text:'Tasks'}));
+    const taskAt=Date.now()/1000;
     for(const t of Object.values(data.tasks||{}).reverse()){
+      const activity=sh.taskActivity(t,taskAt);
+      const activityLabel={leased:'Claimed · progress unverified','lease-expired':'Claim expired',scheduled:'Scheduled',review:'Proposal ready for review',accepted:'Proposal accepted · not applied'}[activity] || activity;
       const action=(name,label,body={})=>el('button',{class:'chip',text:label,onclick:async()=>{try{await sh.act(name,{id:t.id,...body});adoptShared(sh.data);render();}catch(e){toast(e.message);}}});
       const buttons=[];
       if(sh.role==='owner'){
         if(t.status==='review')buttons.push(action('review','Accept proposal',{accept:true}),action('review','Reject',{accept:false}));
         if(['queued','running','review','failed'].includes(t.status))buttons.push(action('cancel','Cancel'));
-      }else if(t.status==='queued'||(t.status==='running'&&t.lease_until<Date.now()/1000))buttons.push(action('claim','Claim task'));
-      else if(t.status==='running'){
+      }else if(activity==='queued'||(activity==='lease-expired'&&t.attempts<3))buttons.push(action('claim','Claim task'));
+      else if(activity==='leased'){
         buttons.push(el('textarea',{id:'result-'+t.id,placeholder:'Proposed answer; cite evidence and uncertainty',rows:4}),el('button',{class:'chip',text:'Submit proposal',onclick:async()=>{try{await sh.act('submit',{id:t.id,lease_id:t.lease_id,result:$('result-'+t.id).value});render();}catch(e){toast(e.message);}}}));
       }
-      out.push(el('div',{class:'warnbox'},tag('',t.status), ' '+t.assignee,el('p',{text:t.prompt}),t.result?el('div',{class:'answer',text:t.result}):null,el('div',{class:'btns'},buttons)));
+      out.push(el('div',{class:'warnbox'},tag('',activityLabel), ' '+t.assignee,el('p',{text:t.prompt}),t.result?el('div',{class:'answer',text:t.result}):null,el('div',{class:'btns'},buttons)));
     }
     if(sh.role==='owner')out.push(el('button',{class:'px',text:'View audit ledger',onclick:async()=>{try{const events=await sh.request('events');const n=$('shared-events');n.textContent=JSON.stringify(events,null,2);}catch(e){toast(e.message);}}}),el('pre',{id:'shared-events',style:'white-space:pre-wrap;overflow-wrap:anywhere'}));
     return out;
@@ -782,7 +819,7 @@
   G.onUse = (it) => {
     if (it.kind === 'hall') {
       if (OQ.hallById(it.id)?.exhibit && OQ.block.active) open({ kind: 'nobel' });
-      else if (!G.enter(it.id)) open({ kind: 'hall', id: it.id });
+      else if (!(OQ.block.active ? enterHallPixels(it.id) : G.enter(it.id))) open({ kind: 'hall', id: it.id });
     }
     else if (it.kind === 'exit') G.exit();
     else if (it.kind === 'talk') openTalk(it.id, it.who);
@@ -799,7 +836,7 @@
   };
   OQ.go = (view) => open(view);
   const coarse = matchMedia('(pointer: coarse)').matches;
-  G.onNear = (it) => { const p = $('prompt'); if (!it || G.paused) { p.classList.remove('on'); return; } p.replaceChildren(el('kbd', { text: coarse ? 'Use' : 'E' }), it.label); if (!coarse && (it.kind === 'hall' || it.kind === 'talk') && !OQ.hallById(it.id)?.exhibit) p.append(el('span', { class: 'note', text: '   T to talk' })); p.classList.add('on'); };
+  G.onNear = (it) => { const p = $('prompt'); if (!it || G.paused) { p.classList.remove('on'); return; } p.replaceChildren(el('kbd', { text: coarse ? 'Use' : 'E' }), it.label); if (!coarse && (it.kind === 'hall' || it.kind === 'talk') && OQ.canAssignHall(OQ.hallById(it.id))) p.append(el('span', { class: 'note', text: '   T to talk' })); p.classList.add('on'); };
   $('b-conv').onclick = () => open({ kind: 'convene' });
   $('b-play').onclick = () => { OQ.music.toggle(); syncPlay(); }; $('b-inst').onclick = () => { OQ.music.cycle(); syncPlay(); };
   const say2 = (t) => { const p = $('prompt'); p.textContent = t; p.classList.add('on'); clearTimeout(say2.t); say2.t = setTimeout(() => { if (!G.near()) p.classList.remove('on'); }, 1800); };

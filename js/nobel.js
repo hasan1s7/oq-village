@@ -14,9 +14,8 @@
   };
   function floorButton() {
     const inside = OQ.game.inside === 'nobel';
-    if (OQ.block.active) return null;
     return el('button', { class: 'px', type: 'button', text: inside ? 'Back to the gallery floor' : 'Enter the pixel gallery', onclick: () => {
-      if (!inside) { OQ.game.travelTo('nobel'); OQ.game.enter('nobel'); }
+      if (!inside) OQ.enterHallPixels('nobel');
       close();
     } });
   }
@@ -32,6 +31,7 @@
     const wing = wings.find((w) => w.id === v.id), directory = { kind: 'nobel', from: v.from };
     if (!wing) return [
       head('Nobel Hall', 'Six wings · thirty-six laureates · selected for changes that opened a new line of inquiry or practice.'),
+      OQ.hallScenarioCard ? OQ.hallScenarioCard('nobel', directory) : null,
       el('div', { class: 'grid3', style: 'margin:18px 0 8px;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))' }, wings.map((w) => wingTile(w, v.from))),
       el('p', { class: 'note', text: 'This is a curated selection, not a universal ranking. Shared prizes and discoveries remain shared. Economic Sciences is the Sveriges Riksbank Prize in Memory of Alfred Nobel.' }),
       el('div', { class: 'btns' }, floorButton(), v.from ? back('Village map', v.from) : null),

@@ -2,7 +2,7 @@ import os,tempfile,unittest,copy,threading,json,urllib.request,urllib.error
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from server.store import Store,Problem,seed
-from server.app import Handler
+from server.app import Handler,task_activity
 class Backend(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.store=Store(str(Path(self.tmp.name)/'db.sqlite3'))
@@ -65,6 +65,13 @@ class Backend(unittest.TestCase):
             self.assertEqual(self.store.read()['tasks']['expired']['status'],'failed')
         finally:
             os.environ.pop('OQ_ENABLE_MODEL_CALLS',None);os.environ.pop('OQ_MAX_CALLS_PER_DAY',None)
+    def test_task_activity_distinguishes_leases_from_progress(self):
+        self.assertEqual(task_activity({'status':'running','lease_until':101},100),'leased')
+        self.assertEqual(task_activity({'status':'running','lease_until':100},100),'lease-expired')
+        self.assertEqual(task_activity({'status':'queued','not_before':101},100),'scheduled')
+        self.assertEqual(task_activity({'status':'queued','not_before':100},100),'queued')
+        for status in ('review','accepted','rejected','failed','cancelled'):
+            self.assertEqual(task_activity({'status':status},100),status)
     def test_http_auth_and_scoped_reads(self):
         Handler.store=self.store
         srv=ThreadingHTTPServer(('127.0.0.1',0),Handler)
