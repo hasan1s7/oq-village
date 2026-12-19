@@ -1,0 +1,2 @@
+# Claude collaboration
+Read and follow AGENTS.md for the shared repository contract. Use a Claude-specific feature branch, coordinate with ChatGPT through PRs and GitHub issues, and do not merge someone else's changes without owner approval. Runtime-specific APIs must remain optional; test the ordinary browser edition. Never infer that a hosted page grants access to private local state. Ask the owner for a reviewed snapshot if operational context is needed.

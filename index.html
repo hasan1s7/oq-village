@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OQ Village</title>
+<meta name="claude:search" content="A side-scrolling pixel-art village for running decisions. Walk a road of halls, climb into the mine under a hall to read a case, where each claim is a piece of ore, and ask Claude a question through any hall's lens. It keeps cases, run records, drafts and three scoreboards between visits. Looks like a 2D sandbox game with day and night, lanterns and caves; also a decision desk, case board or personal command center.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* One visual world, kept in both themes by choice: a lantern-lit village at the edge of a mine.
+     Layout: full-bleed pixel canvas; wooden HUD plaques on top; chalkboard panels for everything you read. */
+  :root {
+    --ink: #1c120c; --wood: #3a2a1e; --wood-hi: #6e4a3a; --wood-lo: #241812;
+    --parch: #efe2c2; --parch-dim: #c9b89a; --gold: #f4d58a;
+    --slate: #243a34; --slate-hi: #2f4a3e; --chalk: #e8e3d5; --chalk-dim: #a9bcb1;
+    --go: #9ad27a; --wait: #e9a96a; --check: #e8d16a; --done: #8fb8d9; --bad: #e0483f;
+    --display: "Pixelify Sans", "Trebuchet MS", ui-sans-serif, sans-serif;
+    --body: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  html, body { margin: 0; height: 100%; background: #0a0f24; color: var(--chalk); font: 14px/1.5 var(--body); overflow: hidden; overscroll-behavior: none; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+  #stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+  #view3d { display: none; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #cross { display: none; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: linear-gradient(#fff, #fff) center / 2px 14px no-repeat, linear-gradient(#fff, #fff) center / 14px 2px no-repeat; mix-blend-mode: difference; pointer-events: none; }
+  body.blocks #view { display: none; } body.blocks #view3d, body.blocks #cross { display: block; }
+  #view { display: block; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
+</style>
+<div id="stage"><canvas id="view" aria-label="The village. Use Zoom out for a list of every hall and case."></canvas><canvas id="view3d" aria-label="The village as a 3D block world"></canvas><div id="cross" aria-hidden="true"></div></div>
+
+<style>
+  .px { border: 0; background: var(--wood); color: var(--parch); box-shadow: 0 -3px 0 var(--wood-hi) inset, 0 3px 0 var(--wood-lo), 0 0 0 2px var(--ink); padding: 6px 10px 8px; font-family: var(--display); font-size: 15px; line-height: 1.1; letter-spacing: .2px; }
+  button.px:hover { background: #4a3626; }
+  button.px:active { transform: translateY(2px); box-shadow: 0 -3px 0 var(--wood-hi) inset, 0 1px 0 var(--wood-lo), 0 0 0 2px var(--ink); }
+  button.px.gold { background: #b9862c; color: #1c120c; box-shadow: 0 -3px 0 #f2c94c inset, 0 3px 0 #6a4a12, 0 0 0 2px var(--ink); font-weight: 700; }
+  button.px.gold:hover { background: #cf9a38; }
+  button.px[disabled] { opacity: .5; cursor: not-allowed; }
+  #hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 10px; padding: 10px 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .plaques, .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tools { justify-content: flex-end; }
+  #more { display: contents; }
+  #b-menu { display: none; }
+  /* on a phone, in either direction, the long row of tools folds into one Menu button */
+  @media (max-width: 760px), (max-height: 500px) {
+    #b-menu { display: inline-block; }
+    #more { display: none; position: absolute; right: 8px; top: 100%; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: min(360px, calc(100vw - 16px)); padding: 10px; background: var(--wood-lo); box-shadow: 0 0 0 2px var(--ink); z-index: 6; }
+    body.menu-open #more { display: flex; }
+    #hud { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+    #p-nabu, #p-asks { display: none; }
+    .plaques { flex-wrap: nowrap; gap: 5px; } .tools { flex-wrap: nowrap; gap: 5px; position: static; }
+    .plaque { min-width: 0 !important; padding: 4px 6px 6px; } .plaque small { font-size: 8px; letter-spacing: .5px; } .plaque b { font-size: 14px; } .plaque i { display: none; }
+    #b-auto { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  @media (max-height: 500px) { #talk { bottom: 6px; } #talk-out { max-height: 22vh; } #pad { padding-bottom: 6px; } #pad button { width: 50px; height: 50px; } }
+  @media (pointer: coarse) { #hud .px { min-height: 40px; } #talk button.mini, .chip, .jtab, .jbtn { min-height: 38px; } #talk-x, #jam-x, .x { min-width: 40px; min-height: 40px; } input, textarea, select, #talk input, #jam select { font-size: 16px; } body.jamming #pad { bottom: calc(var(--jamh, 190px) + 14px); padding-bottom: 0; } body.jamming #talk { bottom: calc(var(--jamh, 190px) + 90px); } .surf.qanun, .surf.oud { overflow-x: auto; } .surf.qanun .jk, .surf.oud .jk { min-width: 30px; flex: none; } }
+  .plaque { text-align: left; min-width: 86px; }
+  .plaque small { display: block; font-family: var(--body); font-size: 10px; letter-spacing: 1px; color: var(--parch-dim); text-transform: uppercase; }
+  .plaque b { font-size: 19px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .plaque i { font-style: normal; font-family: var(--body); font-size: 11px; color: var(--parch-dim); margin-left: 4px; }
+  #store { font-family: var(--body); font-size: 11px; padding: 6px 9px 7px; display: flex; gap: 6px; align-items: center; }
+  #store::before { content: ""; width: 8px; height: 8px; background: var(--wait); box-shadow: 0 0 0 2px var(--ink); }
+  #store.ok::before { background: var(--go); } #store.off::before { background: var(--parch-dim); }
+</style>
+<header id="hud">
+  <div class="plaques">
+    <button class="px plaque" id="p-cash" title="Scoreboard: cash that cleared"><small>Cash cleared</small><b id="v-cash">$0</b></button>
+    <button class="px plaque" id="p-asks" title="Scoreboard: warm asks you sent"><small>Asks sent</small><b id="v-asks">0</b><i id="v-asks-of">of 10</i></button>
+    <button class="px plaque" id="p-inbox" title="What the village needs from you (U)"><small>Needs you</small><b id="v-inbox">0</b></button>
+    <button class="px plaque" id="p-nabu" title="Scoreboard: Nabu used without you there"><small>Nabu reuse</small><b id="v-nabu">0</b></button>
+  </div>
+  <div class="tools">
+    <button class="px" id="b-auto" title="The village works by itself while this page is open (O opens the control room)">Autopilot: off</button>
+    <button class="px gold" id="b-talk" title="Say something to the hall you are standing at (T)">Talk</button>
+    <button class="px" id="b-menu" aria-expanded="false" aria-controls="more">Menu</button>
+    <div id="more">
+      <button class="px" id="b-conv" title="Put one question to every hall (V)">Convene</button>
+      <button class="px" id="b-shared">Shared</button>
+      <button class="px" id="b-handoff">Handoff</button>
+      <button class="px" id="b-brief">Brief</button>
+      <button class="px" id="b-paper" title="The village paper (N)">Paper</button>
+      <button class="px" id="b-map" title="The whole road on one sheet (M)">Zoom out</button>
+      <button class="px" id="b-play" title="Play or stop your instrument (P)">Play oud</button>
+      <button class="px" id="b-inst" title="Next instrument (I)">&#9835;</button>
+      <button class="px" id="b-fit" title="Change outfit (C)">Fit</button>
+      <button class="px" id="b-hat" title="Change hat (H)">Hat</button>
+      <button class="px" id="b-war" title="Warrior mode (K). F slams the ground.">Warrior</button>
+      <button class="px" id="b-blocks" title="Switch between the pixel village and a 3D block world (X)">Blocks</button>
+      <button class="px" id="b-sky" title="Change the time of day">Sky: clock</button>
+      <span class="px" id="store" role="status">starting</span>
+    </div>
+  </div>
+</header>
+
+<style>
+  #prompt { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+  #prompt.on { display: block; }
+  #prompt kbd { font-family: var(--body); font-size: 11px; background: var(--gold); color: var(--ink); padding: 1px 6px; margin-right: 8px; font-weight: 600; }
+  #help { position: absolute; left: 12px; bottom: 16px; max-width: 300px; font-family: var(--body); font-size: 12px; line-height: 1.5; text-align: left; }
+  #help b { color: var(--gold); font-weight: 600; }
+  #help button { float: right; margin: -2px -4px 0 8px; background: none; border: 0; color: var(--parch-dim); font-size: 16px; line-height: 1; }
+  #pad { position: absolute; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; padding: 0 14px 20px; pointer-events: none; }
+  #pad div { display: flex; gap: 10px; pointer-events: auto; }
+  #pad button { width: 58px; height: 58px; font-size: 22px; padding: 0 0 4px; opacity: .88; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #pad button.wide { width: 74px; font-size: 16px; }
+  @media (pointer: coarse) { #pad { display: flex; } #prompt { bottom: 96px; } #help { bottom: 96px; } }
+</style>
+<div id="prompt" class="px" aria-live="polite"></div>
+<div id="help" class="px">
+  <button id="help-x" aria-label="Close the hint">&times;</button>
+  <b>Walk</b> with the arrow keys or A and D. <b>Space</b> jumps. <b>E</b> uses whatever the yellow arrow points at: go into a hall, read a board. <b>T</b> talks to the keeper of the hall you are at. <b>P</b> takes out your instrument, <b>C</b> changes your outfit, <b>X</b> switches to the block world. <b>Autopilot</b> lets the village work the cases by itself and bring you only what it needs. Press <b>down</b> on a wooden hatch to climb into the mine under a hall. Or tap anything.
+</div>
+<style>
+  #talk { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: none; flex-direction: column; gap: 6px; font-family: var(--body); font-size: 13px; text-align: left; box-sizing: border-box; }
+  #talk.on { display: flex; }
+  #talk-who { font-size: 12px; color: var(--parch-dim); padding-right: 26px; }
+  #talk-out { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1e6c8; color: #2a1c10; padding: 8px 10px; max-height: 34vh; overflow: auto; line-height: 1.45; }
+  #talk .inline { flex-wrap: nowrap; }
+  #talk-out p { margin: 0 0 5px; } #talk-out p.me { color: #5a4630; } #talk-out b { font-weight: 600; }
+  #talk-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  #bubble { position: absolute; display: none; max-width: min(340px, 80vw); background: #f6efdc; color: #2a1c10; font: 13px/1.4 var(--body); padding: 8px 10px; box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px rgba(0,0,0,.35); pointer-events: none; white-space: pre-wrap; }
+  #bubble.on { display: block; }
+  #bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -4px; width: 8px; height: 8px; background: #f6efdc; box-shadow: 2px 2px 0 var(--ink); transform: rotate(45deg); }
+  #talk select { background: #241812; box-shadow: 0 0 0 1px var(--wood-hi); border-color: var(--ink); color: var(--parch); padding: 5px 8px; font-size: 12px; }
+  #talk input { min-width: 0; background: #241812; box-shadow: 0 0 0 1px var(--wood-hi); border-color: var(--ink); color: var(--parch); }
+  #talk button.mini { background: var(--wood-hi); border: 0; color: var(--parch); padding: 7px 9px; font: 600 12px var(--body); white-space: nowrap; }
+  #talk button.mini.go { background: #b9862c; color: var(--ink); }
+  #talk-x { position: absolute; right: 4px; top: 2px; background: none; border: 0; color: var(--parch-dim); font-size: 18px; }
+  @media (pointer: coarse) { #talk { bottom: 150px; } }
+</style>
+<div id="bubble" aria-live="polite"></div>
+<form id="talk" class="px" autocomplete="off">
+  <button type="button" id="talk-x" aria-label="Close the talk bar">&times;</button>
+  <div id="talk-who"></div>
+  <div id="talk-out" hidden></div>
+  <div class="inline"><label class="sr" for="talk-lens">Who or which lens</label><select id="talk-lens"></select></div>
+  <div id="talk-chips"><button type="button" class="mini" id="talk-greet">Greet</button><button type="button" class="mini" id="talk-needle">Needle</button><button type="button" class="mini" id="talk-work">What are you on?</button><button type="button" class="mini" id="talk-play">Play for them</button><button type="button" class="mini" id="talk-forget" title="Wipe this keeper's memory of the talk">Forget</button></div>
+  <div class="inline">
+    <input type="text" id="talk-q" aria-label="Say something to this hall" placeholder="Say something. Enter sends, Esc lets you walk on.">
+    <button class="mini go" id="talk-say">Say</button>
+    <button type="button" class="mini" id="talk-stop" hidden>Stop</button>
+    <button type="button" class="mini" id="talk-mic">Speak</button>
+  </div>
+</form>
+<div id="pad">
+  <div><button class="px" data-k="left">&#9664;</button><button class="px" data-k="right">&#9654;</button></div>
+  <div><button class="px" data-k="down">&#9660;</button><button class="px" data-k="up">&#9650;</button><button class="px gold wide" id="pad-use">Use</button></div>
+</div>
+
+<style>
+  #dim { position: absolute; inset: 0; background: rgba(8, 8, 14, .55); display: none; align-items: center; justify-content: center; padding: 16px; }
+  #dim.on { display: flex; }
+  #board { position: relative; width: min(740px, 100%); max-height: 100%; overflow: auto; background: var(--slate-hi); background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px); background-size: 100% 4px; border: 8px solid var(--wood-hi); box-shadow: 0 0 0 3px var(--ink), 0 8px 0 3px var(--wood-lo), 0 0 0 1px #8f6a52 inset; padding: 18px 22px 22px; box-sizing: border-box; }
+  #board h2 { font: 700 26px/1.15 var(--display); margin: 0 34px 2px 0; color: #fff; text-wrap: balance; }
+  #board h3 { font: 600 12px/1.2 var(--body); letter-spacing: 1.4px; text-transform: uppercase; color: var(--gold); margin: 20px 0 8px; }
+  #board p { margin: 6px 0; max-width: 66ch; }
+  #board h2, #board h3, #board p, #board li, .next, .warnbox, .row .t, pre.draft { overflow-wrap: anywhere; }
+  .sub { color: var(--chalk-dim); font-size: 13px; }
+  .x { position: absolute; right: 8px; top: 6px; background: none; border: 0; color: var(--parch); font: 700 26px/1 var(--display); padding: 4px 8px; }
+  .tag { display: inline-block; font: 600 10px/1 var(--body); letter-spacing: .6px; text-transform: uppercase; padding: 4px 6px; color: var(--ink); background: var(--parch-dim); white-space: nowrap; vertical-align: 2px; }
+  .tag.DECIDE { background: var(--go); } .tag.WAITING { background: var(--wait); } .tag.CHECK { background: var(--check); } .tag.DONE { background: var(--done); }
+  .tag.observed { background: #f6d24a; } .tag.reported { background: #d0763a; } .tag.inferred { background: #9fc4e8; } .tag.unknown { background: #8a8d97; } .tag.contradicted { background: var(--bad); color: #fff; } .tag.fixture { background: repeating-linear-gradient(135deg, #e9dfc6 0 4px, #cfc3a4 4px 8px); }
+  .tag.live { background: var(--go); } .tag.warn { background: var(--wait); }
+  .rows { display: flex; flex-direction: column; }
+  .row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 8px; border: 0; border-bottom: 1px dashed rgba(255,255,255,.16); background: none; text-align: left; width: 100%; box-sizing: border-box; }
+  button.row:hover { background: rgba(255,255,255,.06); }
+  .row .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .row .t small { display: block; color: var(--chalk-dim); margin-top: 2px; font-size: 12px; }
+  .next { border-left: 4px solid var(--gold); background: rgba(0,0,0,.2); padding: 10px 12px; margin: 10px 0; font-size: 15px; }
+  .next small { display: block; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; }
+  .note { font-size: 12px; color: var(--chalk-dim); }
+  .warnbox { border-left: 4px solid var(--wait); background: rgba(233,169,106,.14); padding: 8px 12px; margin: 10px 0; font-size: 13px; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+  .field label, .lab { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--chalk-dim); }
+  textarea, input[type=text], input[type=number], input[type=date], select { background: #1a2b26; border: 2px solid #142019; box-shadow: 0 0 0 1px #4a6a5c; padding: 8px 10px; color: var(--chalk); width: 100%; box-sizing: border-box; border-radius: 0; }
+  textarea { min-height: 84px; resize: vertical; }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .inline > input, .inline > select { width: auto; flex: 1; min-width: 120px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 2px solid #142019; box-shadow: 0 0 0 1px #4a6a5c; background: #1a2b26; padding: 5px 9px; font-size: 12px; }
+  .chip[aria-pressed=true] { background: var(--gold); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--gold); }
+  .answer { white-space: pre-wrap; overflow-wrap: anywhere; background: #16241f; border-left: 4px solid var(--done); padding: 12px 14px; margin: 12px 0 6px; min-height: 44px; max-width: 72ch; font-size: 14px; }
+  .answer.live { border-left-color: var(--go); }
+  .runline { font-size: 12px; color: var(--chalk-dim); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+  .card { background: rgba(0,0,0,.18); padding: 12px 14px; }
+  .card h3 { margin-top: 0; }
+  .big { font: 700 30px/1 var(--display); color: var(--gold); font-variant-numeric: tabular-nums; }
+  .step { display: flex; align-items: center; gap: 10px; }
+  .step button { width: 34px; padding: 4px 0 6px; }
+  pre.draft { white-space: pre-wrap; overflow-wrap: anywhere; background: #f1e6c8; color: #2a1c10; padding: 12px 14px; margin: 8px 0; font: 14px/1.5 var(--body); max-width: 70ch; }
+  a { color: var(--done); }
+  .check { display: flex; gap: 10px; align-items: flex-start; padding: 7px 4px; }
+  .check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: #b9862c; flex: none; }
+  #board.atlas { width: min(1640px, 100%); padding: 14px 16px 18px; }
+  .atlaswrap { position: relative; margin: 10px auto 0; }
+  .atlascv { display: block; image-rendering: pixelated; cursor: pointer; box-shadow: 0 0 0 2px var(--ink); }
+  .atlaslab { position: absolute; transform: translateX(-50%); background: var(--wood); color: var(--parch); border: 0; box-shadow: 0 0 0 2px var(--ink); padding: 2px 6px 3px; font: 600 12px/1.2 var(--display); white-space: nowrap; display: flex; gap: 4px; align-items: center; }
+  .atlaslab:hover { background: #b9862c; color: var(--ink); }
+  .pip { font: 600 10px/1 var(--body); font-style: normal; color: var(--ink); padding: 2px 4px; }
+  .pip.DECIDE { background: var(--go); } .pip.WAITING { background: var(--wait); } .pip.CHECK { background: var(--check); } .pip.live { background: var(--go); }
+  #board.paperboard { background: #efe6cf; background-image: radial-gradient(rgba(90,70,40,.08) 1px, transparent 1px); background-size: 5px 5px; color: #221a12; border-color: #5a4630; width: min(980px, 100%); padding: 0; }
+  .paper { padding: 20px 26px 22px; position: relative; }
+  .paper .x { color: #221a12; }
+  .mast { text-align: center; border-bottom: 4px double #221a12; padding-bottom: 8px; margin-bottom: 14px; }
+  #board .mast h2 { font: 700 46px/1 var(--display); color: #221a12; margin: 0 30px 8px; letter-spacing: 1px; }
+  .dateline { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; border-top: 1px solid #221a12; padding-top: 6px; }
+  .cols { columns: 3 240px; column-gap: 24px; column-rule: 1px solid rgba(34,26,18,.35); }
+  .paper article { break-inside: avoid; margin: 0 0 16px; }
+  #board .paper h3 { font: 700 25px/1.1 var(--display); color: #221a12; letter-spacing: 0; text-transform: none; margin: 0 0 6px; text-wrap: balance; }
+  .paper h4 { font: 700 17px/1.15 var(--display); margin: 0 0 4px; border-bottom: 1px solid #221a12; padding-bottom: 3px; }
+  #board .paper p { margin: 5px 0; font-size: 13px; line-height: 1.5; max-width: none; }
+  .paper ul { margin: 4px 0; padding-left: 16px; font-size: 13px; }
+  .paper li { margin: 3px 0; }
+  .plink { background: none; border: 0; padding: 0; color: #7a2a1c; text-decoration: underline; text-align: left; font: inherit; font-weight: 600; }
+  .paper .edtext { white-space: pre-wrap; font-style: italic; }
+  .paper .fine { font-size: 11px !important; color: #5a4a3a; }
+  .pbtn { background: #221a12; color: #efe6cf; border: 0; padding: 7px 10px; font: 600 12px var(--body); margin-top: 6px; }
+  .pbtn[disabled] { opacity: .5; }
+  .paper article.lead { column-span: all; border-bottom: 1px solid #221a12; padding-bottom: 10px; }
+  #board .paper article.lead h3 { font-size: 32px; }
+  .ltext { font: 17px/2.1 var(--body); margin: 12px 0; max-width: 62ch; }
+  .lw { background: none; border: 0; padding: 2px 1px; margin: 0; color: var(--chalk); font: inherit; border-bottom: 2px solid transparent; border-radius: 0; }
+  .lw:hover { background: rgba(255,255,255,.08); }
+  .lw.weak { border-bottom-color: #e0483f; } .lw.mid { border-bottom-color: #e8d16a; } .lw.unk { color: var(--chalk-dim); }
+  .lw.on { background: var(--gold); color: var(--ink); border-bottom-color: var(--ink); }
+  .gwrap { overflow-x: auto; margin: 10px 0; box-shadow: 0 0 0 2px var(--ink); }
+  .lgraph { display: block; max-width: 100%; height: auto; cursor: pointer; }
+  .glossrow { padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,.14); }
+  .glossrow:last-child { border-bottom: 0; }
+  @media (max-width: 560px) { .ltext { font-size: 16px; line-height: 2; } #dim { padding: 0; align-items: flex-end; } #board { border-width: 6px 0 0; max-height: 88%; padding: 14px 16px 22px; } #board h2 { font-size: 22px; } .plaque { min-width: 0; } .plaque b { font-size: 16px; } .px { font-size: 14px; padding: 5px 8px 7px; } }
+</style>
+<div id="dim"><section id="board" role="dialog" aria-modal="true" aria-labelledby="board-title" tabindex="-1"></section></div>
+
+<ol id="case-index" class="sr" aria-label="Every case in the village"></ol>
+
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/roster.js"></script>
+<script src="js/looks.js"></script>
+<script src="js/art.js"></script>
+<script src="js/world.js"></script>
+<script src="js/interior.js"></script>
+<script src="js/music.js"></script>
+<script src="js/game.js"></script>
+<script src="js/block.js"></script>
+<script src="js/portable.js"></script>
+<script src="js/shared.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/lt-morph.js"></script>
+<script src="js/luna-graph.js"></script>
+<script src="js/luna.js"></script>
+<script src="js/auto.js"></script>
+</body>
+</html>

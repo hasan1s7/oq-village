@@ -1,0 +1,16 @@
+# Private user state — never upload
+*private-backup*.json
+*state-backup*.json
+private/
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+__pycache__/
+test-results/
+playwright-report/
+.DS_Store
+
+*.sqlite3
+*.sqlite3-*

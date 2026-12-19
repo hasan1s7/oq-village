@@ -1,0 +1,86 @@
+[
+  {
+    "v": 1,
+    "workId": "demo-release",
+    "title": "Check the sample release",
+    "hallId": "swe",
+    "phase": "collect",
+    "status": "CHECK",
+    "owner": "swe",
+    "next": "Run the smoke tests and record the result.",
+    "needs": "No test result has been provided.",
+    "claims": [
+      {
+        "text": "No test result has been provided.",
+        "status": "fixture"
+      }
+    ],
+    "challenge": "A plausible alternative explanation remains.",
+    "verify": "Record a genuine source or measurement.",
+    "source": "fixture",
+    "receipt": null
+  },
+  {
+    "v": 1,
+    "workId": "demo-study",
+    "title": "Compare two learning methods",
+    "hallId": "academic",
+    "phase": "collect",
+    "status": "DECIDE",
+    "owner": "academic",
+    "next": "Select one measurable outcome before the trial.",
+    "needs": "The two methods have not been compared.",
+    "claims": [
+      {
+        "text": "The two methods have not been compared.",
+        "status": "fixture"
+      }
+    ],
+    "challenge": "A plausible alternative explanation remains.",
+    "verify": "Record a genuine source or measurement.",
+    "source": "fixture",
+    "receipt": null
+  },
+  {
+    "v": 1,
+    "workId": "demo-research",
+    "title": "Challenge a model assumption",
+    "hallId": "quant",
+    "phase": "collect",
+    "status": "CHECK",
+    "owner": "quant",
+    "next": "Write a counterexample and a minimal regression test.",
+    "needs": "The underlying evidence is missing.",
+    "claims": [
+      {
+        "text": "The underlying evidence is missing.",
+        "status": "fixture"
+      }
+    ],
+    "challenge": "A plausible alternative explanation remains.",
+    "verify": "Record a genuine source or measurement.",
+    "source": "fixture",
+    "receipt": null
+  },
+  {
+    "v": 1,
+    "workId": "demo-customer",
+    "title": "Validate demand for a sample service",
+    "hallId": "commercial",
+    "phase": "collect",
+    "status": "WAITING",
+    "owner": "commercial",
+    "next": "Ask a consenting test customer for feedback.",
+    "needs": "No feedback has been received.",
+    "claims": [
+      {
+        "text": "No feedback has been received.",
+        "status": "fixture"
+      }
+    ],
+    "challenge": "A plausible alternative explanation remains.",
+    "verify": "Record a genuine source or measurement.",
+    "source": "fixture",
+    "receipt": null
+  }
+]
