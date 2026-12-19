@@ -2,7 +2,7 @@
 // Built from the village layout at the moment you switch. Textures are generated here.
 (function () {
   const OQ = window.OQ, G = OQ.game, B = (OQ.block = { active: false });
-  const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  const THREE_URL = new URL('vendor-three-r128.js', document.currentScript.src).href;
   let T3, renderer, scene, camera, cv, raf = 0, world, hallBoxes = [], folk = [], critters = [], yaw = 0, pitch = -0.05, vy = 0, onGround = false, sun, hemi, glassMat, lampMat, looking = null;
   const pos = { x: 0, y: 0, z: 1 }, keys = {}, H0 = 44;
   const hash = OQ.hash, gy = (x) => H0 - world.surf[Math.max(0, Math.min(world.W - 1, Math.round(x)))];
@@ -118,7 +118,7 @@
   B.enter = async function () {
     await loadThree(); T3 = window.THREE; cv = document.getElementById('view3d');
     if (!renderer) { renderer = new T3.WebGLRenderer({ canvas: cv, antialias: false }); camera = new T3.PerspectiveCamera(72, 1, 0.1, 220); addEventListener('resize', resize);
-      addEventListener('keydown', (e) => { if (!B.active || (e.target.matches && e.target.matches('input,textarea,select'))) return; const k = e.key.toLowerCase(); if (OQ.music.on && k.length === 1 && k !== ' ') return; keys[k] = true; if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); if ((k === 'e' || k === 'enter') && !G.paused) B.use(); });
+      addEventListener('keydown', (e) => { if (!B.active || (e.target.matches && e.target.matches('input,textarea,select'))) return; const k = e.key.toLowerCase(); if ((k === 'enter' || k === ' ') && e.target.closest?.('button,a[href],summary,[role=button]')) return; if (OQ.music.on && k.length === 1 && k !== ' ') return; keys[k] = true; if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); if ((k === 'e' || k === 'enter') && !G.paused) B.use(); });
       addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
       let drag = null, moved = 0; cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; moved = 0; cv.setPointerCapture(e.pointerId); });
       cv.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved += Math.abs(dx) + Math.abs(dy); yaw -= dx * 0.005; pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * 0.005)); drag = { x: e.clientX, y: e.clientY }; });

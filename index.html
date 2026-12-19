@@ -209,6 +209,11 @@
   .atlascv { display: block; image-rendering: pixelated; cursor: pointer; box-shadow: 0 0 0 2px var(--ink); }
   .atlaslab { position: absolute; transform: translateX(-50%); background: var(--wood); color: var(--parch); border: 0; box-shadow: 0 0 0 2px var(--ink); padding: 2px 6px 3px; font: 600 12px/1.2 var(--display); white-space: nowrap; display: flex; gap: 4px; align-items: center; }
   .atlaslab:hover { background: #b9862c; color: var(--ink); }
+  .atlaswrap { max-width: 100%; }
+  #board.atlas { overflow-x: hidden; }
+  .hall-touch-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px; margin-top: 12px; }
+  .hall-touch-directory .row { min-height: 44px; min-width: 0; }
+  .atlas-fold summary { cursor: pointer; padding: 12px 0; }
   .pip { font: 600 10px/1 var(--body); font-style: normal; color: var(--ink); padding: 2px 4px; }
   .pip.DECIDE { background: var(--go); } .pip.WAITING { background: var(--wait); } .pip.CHECK { background: var(--check); } .pip.live { background: var(--go); }
   #board.paperboard { background: #efe6cf; background-image: radial-gradient(rgba(90,70,40,.08) 1px, transparent 1px); background-size: 5px 5px; color: #221a12; border-color: #5a4630; width: min(980px, 100%); padding: 0; }
@@ -265,6 +270,7 @@
 <script src="js/luna.js"></script>
 <script src="js/nobel-data.js"></script>
 <script src="js/nobel.js"></script>
+<script src="js/hall-scenarios.js"></script>
 <script src="js/auto.js"></script>
 </body>
 </html>

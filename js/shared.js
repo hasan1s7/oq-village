@@ -16,5 +16,11 @@
   }
   async function refresh(){await chain;data=await request('state');return data;}
   async function act(action,body){await chain;const r=await request('tasks/'+action,'POST',body);data=await request('state');return r.value;}
-  OQ.shared={login,save,refresh,act,request,get data(){return data;},get role(){return role;},get connected(){return !!token&&!!data;}};
+  // A lease proves reservation, not worker progress; expired leases never count as active.
+  function taskActivity(t, at=Date.now()/1000) {
+    if (t.status==='running') return Number.isFinite(t.lease_until) && t.lease_until>at ? 'leased' : 'lease-expired';
+    if (t.status==='queued' && t.not_before>at) return 'scheduled';
+    return t.status;
+  }
+  OQ.shared={taskActivity,login,save,refresh,act,request,get data(){return data;},get role(){return role;},get connected(){return !!token&&!!data;}};
 })();

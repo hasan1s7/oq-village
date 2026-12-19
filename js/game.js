@@ -117,7 +117,10 @@
     npcs = specs.map((r, i0) => {
       const h = r.hall, i = OQ.HALLS.indexOf(h) + (r.who || 0) * 3, look = r.look && OQ.lookOf(r.look), pal = look ? look : r.pal ? Object.fromEntries(Object.entries(r.pal).filter(([, v]) => v != null).map(([k, v]) => [k, typeof v === 'string' && v[0] === '#' ? C(v) : v])) : { shirt: C(h.shirt || '#6a4a8a'), hat: h.hat, hatCol: h.hatCol ? C(h.hatCol) : null, hair: h.hair ? C(h.hair) : C(['#2a1c14', '#4a3220', '#1c1c22', '#6a4526'][i % 4]), skin: OQ.SKIN[i % 4], style: (i * 7 + 1) % 4, longHair: i % 3 === 1 && !h.hat, apron: h.apron ? C(h.apron) : null, pants: C(['#3a3f5a', '#4a3a2a', '#2c3350', '#5a4a3a'][i % 4]) };
       const prop = pal.prop ? OQ.paintProp(pal.prop) : null;
-      return { rec: r, set: OQ.charSet(pal), prop, propL: prop ? flip(prop) : null, name: r.look || null, x: r.x != null ? r.x : r.door.x + r.door.w + 6 + (i % 3) * 5, dir: i % 2 ? 1 : -1, t: hash(i, 1, 2) * 300, walk: false, lo: r.lo, hi: r.hi };
+      const member = Number.isInteger(r.who) && r.who >= 0 ? OQ.rosterOf(h.id)[r.who] : null;
+      const label = member && member.kind === 'lens' ? 'Talk with the bearer of the ' + member.n : 'Talk to ' + (member ? member.n : r.look || OQ.keeperName(h));
+      const talkHit = { kind: 'talk', id: h.id, who: member ? r.who : undefined, x: 0, y: r.gy - 32, w: 18, h: 34, label };
+      return { rec: r, set: OQ.charSet(pal), prop, propL: prop ? flip(prop) : null, name: r.look || null, x: r.x != null ? r.x : r.door.x + r.door.w + 6 + (i % 3) * 5, dir: i % 2 ? 1 : -1, t: hash(i, 1, 2) * 300, walk: false, lo: r.lo, hi: r.hi, talkHit };
     });
     animals = [];
     if (!w.interior) { const rnd = OQ.rng(77); for (let i = 0; i < 26; i++) { const kind = ['cat', 'dog', 'hen', 'rabbit', 'cat', 'goat', 'hen', 'dog', 'cat', 'rabbit'][i % 10], set = animalSprites[kind]; animals.push({ kind, set: set[(rnd() * set.length) | 0], x: 120 + rnd() * (w.pxW - 240), y: 0, dir: rnd() < 0.5 ? -1 : 1, t: rnd() * 200, walk: false, sit: 0, sp: kind === 'dog' ? 0.5 : kind === 'cat' ? 0.38 : kind === 'rabbit' ? 0.45 : 0.26, h: set[0].right[0].height - 1, wpx: set[0].right[0].width }); } }
@@ -234,8 +237,21 @@
     for (const c of clouds) { c.x += c.v; if (c.x > 1000) c.x = -80; }
     // what is in reach
     let best = null, bd = 1e9; const pcx = P.x + P.w / 2, pcy = P.y + P.h / 2;
-    for (const it of world.inter) { const dx = Math.max(it.x - pcx, 0, pcx - (it.x + it.w)), dy = Math.max(it.y - pcy, 0, pcy - (it.y + it.h)); const d = dx + dy * 1.5 - (it.kind === 'hall' ? 0 : 3); if (d < 12 && d < bd) { bd = d; best = it; } }
-    if (!best || best.kind === 'hall') for (const a of animals) if (Math.abs(a.x + a.wpx / 2 - pcx) < 13 && Math.abs(a.y - (P.y + P.h)) < 10) { best = a.it || (a.it = { kind: 'pet', a, x: 0, y: 0, w: 12, h: 9, label: 'Pet the ' + a.kind }); a.it.x = a.x; a.it.y = a.y - a.h; a.it.w = a.wpx; break; }
+    for (const it of world.inter) {
+      const dx = Math.max(it.x - pcx, 0, pcx - (it.x + it.w));
+      const reach = Math.max(it.y + it.h, it.approachY ?? it.y + it.h);
+      const dy = Math.max(it.y - pcy, 0, pcy - reach);
+      const d = dx + dy * 1.5 - (it.kind === 'hall' ? 0 : 3);
+      if (d < 12 && (d < bd || (d === bd && Math.abs(it.x + it.w / 2 - pcx) < Math.abs(best.x + best.w / 2 - pcx)))) { bd = d; best = it; }
+    }
+    // Prioritize physical hall controls over conversations; a sprite's talk target travels with it.
+    for (const n of npcs) {
+      const it = n.talkHit; it.x = n.x - 3;
+      if (best && best.kind !== 'talk') continue;
+      const d = Math.abs(n.x + 6 - pcx) + 1.5 * Math.max(it.y - pcy, 0, pcy - it.y - it.h);
+      if (d < 16 && d < bd) { best = it; bd = d; }
+    }
+    if (!best) for (const a of animals) if (Math.abs(a.x + a.wpx / 2 - pcx) < 13 && Math.abs(a.y - (P.y + P.h)) < 10) { best = a.it || (a.it = { kind: 'pet', a, x: 0, y: 0, w: 12, h: 9, label: 'Pet the ' + a.kind }); a.it.x = a.x; a.it.y = a.y - a.h; a.it.w = a.wpx; break; }
     if (best !== near) { near = best; G.onNear && G.onNear(near); }
   }
 
@@ -398,6 +414,7 @@
     const map = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
     addEventListener('keydown', (e) => {
       if (G.paused || (e.target.matches && e.target.matches('input,textarea,select')) || (OQ.block && OQ.block.active)) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button,a[href],summary,[role=button]')) return;
       if (OQ.music.on && e.key.length === 1 && e.key !== ' ') return;
       if (map[e.key]) { input[map[e.key]] = 1; e.preventDefault(); }
       else if (e.key === ' ') { if (!input.jump) input.jump = 1; e.preventDefault(); }
@@ -407,16 +424,24 @@
     addEventListener('keyup', (e) => { if (map[e.key]) input[map[e.key]] = 0; if (e.key === ' ') input.jump = 0; });
     addEventListener('blur', () => { input.left = input.right = input.up = input.down = input.jump = 0; });
     let down = null;
-    cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    cv.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0) down = { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() }; });
+    cv.addEventListener('pointercancel', (e) => { if (down?.id === e.pointerId) down = null; });
     cv.addEventListener('pointerup', (e) => {
-      if (!down || !world || G.paused) return;
+      if (down?.id !== e.pointerId) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null;
-      if (moved > 10 || dt > 600) return;
-      const rect = cv.getBoundingClientRect(), wx = cam.x + (e.clientX - rect.left) / scale, wy = cam.y + (e.clientY - rect.top) / scale;
+      if (!world || G.paused || moved > 10 || dt > 600) return;
+      const rect = cv.getBoundingClientRect(), wx = Math.round(cam.x) + (e.clientX - rect.left) / scale, wy = Math.round(cam.y) + (e.clientY - rect.top) / scale;
       let hit = null, area = 1e9;
       for (const it of world.inter) { const pad = 3; if (wx >= it.x - pad && wx <= it.x + it.w + pad && wy >= it.y - pad && wy <= it.y + it.h + pad) { const a = it.w * it.h; if (a < area) { area = a; hit = it; } } }
+      if (!hit) {
+        let closest = Infinity;
+        for (const n of npcs) {
+          const dx = Math.abs(wx - (n.x + 6));
+          const it = n.talkHit;
+          if (dx < 9 && dx < closest && wy >= it.y && wy <= it.y + it.h) { hit = it; closest = dx; }
+        }
+      }
       if (!hit) for (const it of world.inter) if (it.body && wx >= it.body.x && wx <= it.body.x + it.body.w && wy >= it.body.y && wy <= it.body.y + it.body.h) hit = it;
-      if (!hit) for (const n of npcs) if (Math.abs(wx - (n.x + 6)) < 9 && wy > n.rec.gy - 32 && wy < n.rec.gy + 2) hit = { kind: 'talk', id: n.rec.hall.id, label: 'Talk' };
       if (!hit) for (const a of animals) if (Math.abs(wx - (a.x + a.wpx / 2)) < 11 && wy > a.y - 18 && wy < a.y + 3) hit = { kind: 'pet', a };
       if (hit) useIt(hit);
       else { P.auto = wx; P.autoT = 600; }

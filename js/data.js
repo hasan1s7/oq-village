@@ -17,13 +17,13 @@
     { id: 'swe', name: 'SWE Hall', kind: 'house', w: 15, roof: 'blue', wall: 'brick', annex: true, lens: 'Product behavior, runnable artifacts.', src: 'file', keys: ['engineering'], hat: 'helm', shirt: '#4a5a80' },
     { id: 'verify', name: 'Verification', kind: 'house', w: 15, roof: 'slate', wall: 'stone', lens: 'The decisive fact, checked at the destination.', src: 'file', keys: ['verification'], hat: 'hood', hatCol: '#3f5564', shirt: '#5c7686' },
     { id: 'sprint', name: 'Sprint studio', kind: 'house', w: 13, roof: 'red', wall: 'wood', lens: 'One narrow build with a time box.', src: 'inferred', hat: 'cap', hatCol: '#b9523c', shirt: '#e0a83a' },
-    { id: 'kettle', name: 'Copper Kettle Cafe', kind: 'cafe', w: 12, roof: 'red', lens: 'Break. No work is assigned here.', src: 'inferred', hat: 'chef', shirt: '#f3ead8', apron: '#d9503f' },
+    { id: 'kettle', quiet: true, name: 'Copper Kettle Cafe', kind: 'cafe', w: 12, roof: 'red', lens: 'Break. No work is assigned here.', src: 'inferred', hat: 'chef', shirt: '#f3ead8', apron: '#d9503f' },
     { id: 'chimera', name: "Chimera's house", kind: 'house', w: 16, roof: 'brown', wall: 'timber', tower: true, lens: 'Chimera, the right hand. Dispatch desk: every open case comes through here.', src: 'file', keys: ['dispatch'], all: true, hat: 'hood', hatCol: '#7a5238', shirt: '#3f6a5a' },
     { id: 'square', name: 'Village square', kind: 'fountain', w: 15, roof: null, lens: 'Courtyard review: claim, counterexample, impact, smallest repair.', src: 'file', hat: 'none', shirt: '#b0413a' },
     { id: 'council', name: 'Council cottage', kind: 'house', w: 14, roof: 'brown', wall: 'timber', lens: 'Release desk. The action gate: advice, draft, awaiting approval, sent, verified.', src: 'file', hat: 'beret', hatCol: '#553623', shirt: '#6a4a8a' },
     { id: 'market', name: 'Market', kind: 'market', w: 17, roof: 'terra', lens: 'Commercial: buyers and cash. Cash means money that cleared.', src: 'file', keys: ['commercial'], hat: 'turban', hatCol: '#e0a83a', shirt: '#2f9a94' },
     { id: 'diwan', name: 'Diwan', kind: 'house', w: 15, roof: 'purple', wall: 'brick', lens: 'The Philosophers Diwan: separates fact, inference and value judgment, and keeps the strongest dissent. Also holds the logistics cases.', src: 'file', keys: ['logistics'], hat: 'turban', hatCol: '#7a62a8', shirt: '#e8dcc0' },
-    { id: 'tea', name: 'Jasmine Tea Garden', kind: 'cafe', w: 12, roof: 'teal', lens: 'Personal questions get personal answers. No productivity plan.', src: 'inferred', hat: 'none', shirt: '#3f9a94', hair: '#1c1c22' },
+    { id: 'tea', quiet: true, name: 'Jasmine Tea Garden', kind: 'cafe', w: 12, roof: 'teal', lens: 'Personal questions get personal answers. No productivity plan.', src: 'inferred', hat: 'none', shirt: '#3f9a94', hair: '#1c1c22' },
     { id: 'artists', name: 'Hall of Artists', kind: 'house', w: 14, roof: 'red', wall: 'timber', annex: true, lens: 'Research and art: problems whose answers nobody knows yet.', src: 'file', keys: ['creative'], hat: 'beret', hatCol: '#b9523c', shirt: '#2a2a3a' },
     { id: 'maestro', name: "Maestro's house", kind: 'house', w: 16, roof: 'purple', wall: 'timber', tower: true, lens: 'Sequencing: many parts into one piece.', src: 'inferred', hat: 'none', shirt: '#1c1c22', hair: '#e8e2d0' },
     { id: 'citadel', name: 'Citadel', kind: 'castle', w: 16, roof: 'slate', lens: 'Risk: what must not break, and who could break it.', src: 'inferred', hat: 'helm', shirt: '#5c7686' },
@@ -38,12 +38,13 @@
     lens: 'Six wings of ideas that changed what people could know, make, imagine, or organize.',
     exhibit: true, seed: 11 + OQ.HALLS.length * 7, wpx: 176 };
   OQ.VILLAGE_HALLS = [...OQ.HALLS, nobel];
+  OQ.canAssignHall = (h) => !!h && !h.exhibit && !h.quiet;
   OQ.hallById = (id) => OQ.VILLAGE_HALLS.find((h) => h.id === id);
   // which hall a case lives in: cases carry either a hall id or one of the old desk keys
   OQ.hallOfCase = (c) => OQ.HALLS.find((h) => h.keys.includes(c.hallId)) || OQ.hallById('chimera');
 
   // bumped on every update, so you can tell which version you are looking at (hover the store pill, or read the paper's footer)
-  OQ.BUILD = { n: 20, at: '2026-12-19' };
+  OQ.BUILD = { n: 21, at: '2026-12-19' };
   OQ.STATUS = {
     DECIDE: { word: 'Decide now', col: '#9ad27a', rgb: C('#9ad27a') },
     WAITING: { word: 'Waiting on you', col: '#e9a96a', rgb: C('#e9a96a') },

@@ -23,9 +23,11 @@
   const cooling = (c) => (cool.get(c.workId) || 0) > Date.now();
   const needsWork = (c) => c.status !== 'DONE' && !cooling(c) && !hasAsk(c.workId) && (!c.worked || ts(c.inputAt) > ts(c.worked));
   const needsReview = (c) => c.status !== 'DONE' && !cooling(c) && real(c) && c.worked && ts(c.reviewed) < ts(c.worked) && (c.log || []).some((g) => g.kind === 'advance');
-  const lastWork = () => Math.max(0, ...U.cases().map((c) => Math.max(ts(c.worked), ts(c.reviewed))));
+  // Quiet rooms may retain history, but are never automated work destinations.
+  const dispatchableCases = () => U.cases().filter((c) => !OQ.hallOfCase(c).quiet);
+  const lastWork = () => Math.max(0, ...dispatchableCases().map((c) => Math.max(ts(c.worked), ts(c.reviewed))));
   function queue() {
-    const list = U.sorted(U.cases()), q = [];
+    const list = U.sorted(dispatchableCases()), q = [];
     for (const c of list) if (needsWork(c) && !real(c)) q.push({ type: 'ask', c });
     for (const c of list) if (needsWork(c) && real(c)) q.push({ type: 'advance', c });
     for (const c of list) if (needsReview(c)) q.push({ type: 'review', c });
@@ -85,8 +87,8 @@
     return { hallId: h.id, text: ce || 'Reviewed' };
   }
   async function jobReport() {
-    const h = OQ.hallById('chimera'), since = ts((S.meta.get('report') || {}).at), entries = U.cases().flatMap((c) => (c.log || []).filter((g) => g.by === 'village' && ts(g.at) > since).map((g) => `${c.title} / ${(OQ.hallById(g.hallId) || {}).name || g.hallId} / ${g.kind}: ${g.text}`));
-    const prompt = [who(h), RULES, 'The village has just finished a round of work on its own. Write the report for the owner, who has been away. Use only the entries and questions below.', boards(), 'What the halls logged:\n' + (entries.slice(-24).join('\n') || 'nothing'), 'Questions now waiting for the owner:\n' + (inboxOpen().map((i) => `- ${i.title}: ${i.ask}`).join('\n') || 'none'), 'Answer in exactly this shape:\nDONE: up to four lines on what the village worked out.\nNEEDS YOU: the questions that matter most, most urgent first, up to four.\nSTOPPED BECAUSE: one line on why the village is now idle.\nFIRST MOVE: the single thing the owner should do first.'].join('\n\n');
+    const h = OQ.hallById('chimera'), since = ts((S.meta.get('report') || {}).at), entries = dispatchableCases().flatMap((c) => (c.log || []).filter((g) => g.by === 'village' && ts(g.at) > since).map((g) => `${c.title} / ${(OQ.hallById(g.hallId) || {}).name || g.hallId} / ${g.kind}: ${g.text}`));
+    const prompt = [who(h), RULES, 'The village has just finished a round of work on its own. Write the report for the owner, who has been away. Use only the entries and questions below.', boards(), 'What the halls logged:\n' + (entries.slice(-24).join('\n') || 'nothing'), 'Questions now waiting for the owner:\n' + (inboxOpen().filter((i) => !OQ.hallById(i.hallId)?.quiet).map((i) => `- ${i.title}: ${i.ask}`).join('\n') || 'none'), 'Answer in exactly this shape:\nWORKED ON: up to four lines of reasoning, never a claim of verified completion.\nNEEDS YOU: the questions that matter most, most urgent first, up to four.\nSTOPPED BECAUSE: one line on why the village is now idle.\nFIRST MOVE: the single thing the owner should do first.'].join('\n\n');
     const r = await U.callClaude({ hallId: h.id, mode: 'report', via: 'auto', prompt, tier: 'default' });
     if (r.err || !r.text) throw new Error(r.err || 'No answer came back.');
     await U.save('meta', 'report', { v: 1, text: r.text.slice(0, 4000), runId: r.runId, at: U.nowISO(), by: 'autopilot', asks: inboxOpen().length });
