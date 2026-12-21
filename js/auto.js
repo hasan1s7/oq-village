@@ -100,6 +100,12 @@
     const cur = U.current(); if (cur && (cur.kind === 'auto' || cur.kind === 'inbox')) U.refresh();
   }
   function plan(ms) { clearTimeout(timer); if (A.on) timer = setTimeout(tick, ms); }
+  function budgetReached(job) {
+    if (job.type === 'ask' || spent() < A.budget) return false;
+    A.state = 'resting: ' + A.budget + ' calls this hour';
+    paint();
+    return true;
+  }
   async function tick() {
     if (!A.on || stepping) return;
     if (document.hidden) { A.state = 'paused: tab hidden'; paint(); return plan(15000); }
@@ -110,7 +116,7 @@
     const q = queue();
     if (!q.length) { A.state = inboxOpen().length ? 'idle: waiting on you (' + inboxOpen().length + ')' : 'idle: nothing left to work'; A.job = null; paint(); return plan(20000); }
     const job = q[0];
-    if (job.type !== 'ask' && spent() >= A.budget) { A.state = 'resting: ' + A.budget + ' calls this hour'; paint(); return plan(60000); }
+    if (budgetReached(job)) return plan(60000);
     await step(job); plan(A.gapMs);
   }
   async function step(job) {
@@ -133,7 +139,14 @@
     } finally { stepping = false; A.job = null; if (A.on) A.state = 'between jobs'; paint(); }
   }
   A.setOn = function (v) { if(v && !S.sample) { A.on=false; A.state='no live AI provider'; A.note='Use manual handoff'; paint(); U.open({kind:'auto'}); return; } A.on = !!v; try { localStorage.setItem('oq-auto', A.on ? '1' : ''); } catch (_) {} clearTimeout(timer); A.state = A.on ? 'starting' : 'off'; paint(); if (A.on) plan(600); };
-  A.stepOnce = async function () { if(!S.sample)return false; const q = queue(); if (!q.length || stepping) return false; await step(q[0]); return true; };
+  A.stepOnce = async function () {
+    if (!S.sample || stepping) return false;
+    const [job] = queue();
+    if (!job || budgetReached(job)) return false;
+    await step(job);
+    if (A.on) plan(A.gapMs);
+    return true;
+  };
   A.queue = queue; A.inboxOpen = inboxOpen;
 
   // the owner answers a question: it becomes a claim in their name, and the case is workable again
