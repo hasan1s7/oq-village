@@ -114,6 +114,8 @@
   // ---- recipes ---------------------------------------------------------------
   // items sit on the floor at tile x; wall items hang at px above the floor (y); up:true puts either on the loft.
   const R = {
+    perspective: { w: 44, h: 13, wall: 'marble', floor: 'stone', rug: '#574382', windows: [8, 33], use: ['table', 'Convene the four perspectives', { kind: 'ask', hallId: 'perspective', mode: 'honest' }],
+      items: [['desk', 9], ['chair', 12.5], ['table', 19, { w: 48 }], ['papers', 20, { y: 11 }], ['chair', 18], ['chair', 26], ['scales', 30], ['shelf', 37, { kind: 'scroll', h: 42 }], ['plant', 40]], hang: [['board', 17, 34, { kind: 'chalk', seed: 14 }], ['banner', 28, 50, { col: '#574382' }], ['chandelier', 14, 'ceil'], ['chandelier', 31, 'ceil']] },
     nobel: { w: 50, h: 12, wall: 'marble', floor: 'stone', rug: '#9c7a30', windows: [10, 43],
       items: wings.map(([wing, title], i) => ['nobelPlinth', 10.5 + 6 * i, { wing, interaction: [title + ' wing', { kind: 'nobel', id: wing }] }]),
       hang: [['banner', 7.8, 50, { col: '#9c7a30' }], ['chandelier', 15, 'ceil'], ['chandelier', 32, 'ceil'], ['chandelier', 43, 'ceil'],

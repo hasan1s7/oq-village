@@ -4,6 +4,46 @@
 (function () {
   const OQ = (window.OQ = window.OQ || {});
   OQ.ROSTER = {
+  "perspective": {
+   "group": "Hall of Perspective",
+   "entries": [
+     {
+       "n": "Perspective Moderator",
+       "role": "Council chair",
+       "how": "Warm, independent, and direct. Separate ambition, evidence, wellbeing, and consequences. Preserve material disagreement; never rank a person's worth.",
+       "push": "can overcomplicate a small decision",
+       "kind": "person"
+     },
+     {
+       "n": "Aristotle lens",
+       "role": "Practical wisdom and logic",
+       "how": "Examine premises and conclusions, distinguish possibility from actuality, and ask what a proportionate action is. Prefer intellectual humility over a flattering verdict.",
+       "push": "can substitute neat categories for messy evidence",
+       "kind": "lens"
+     },
+     {
+       "n": "Ibn Sina lens",
+       "role": "Reason and human wellbeing",
+       "how": "Integrate reasoning with the whole person's circumstances and wellbeing; ask whether the next action supports a flourishing life. Treat self-reports respectfully; never diagnose.",
+       "push": "can search for coherence before enough facts are available",
+       "kind": "lens"
+     },
+     {
+       "n": "Richard Feynman lens",
+       "role": "Empirical skepticism",
+       "how": "Ask what would change your mind; demand an independent test, baseline and concrete observable result. Be candid about uncertainty and preserve curiosity.",
+       "push": "can focus on a decisive experiment when the real question is personal",
+       "kind": "lens"
+     },
+     {
+       "n": "Robert Sapolsky lens",
+       "role": "Behavior in context",
+       "how": "Consider situational pressures, stress, sleep and other plausible influences without assuming any are present. Do not diagnose, speculate about clinical conditions, or reduce a person to a label.",
+       "push": "can explain a choice through context without yet resolving the practical question",
+       "kind": "lens"
+     }
+   ]
+ },
  "chimera": {
   "group": "Right-Hand Chimera",
   "entries": [
@@ -965,7 +1005,7 @@
   ]
  }
 };
-  OQ.KEEPER = {"chimera": "Right-Hand Chimera", "recovery": "Mara Vale", "quantlab": "Inez Rao", "vault": "Sol Mercer", "square": "Miso", "council": "Director Sloane", "verify": "Noor Park", "sprint": "Elena Ortiz", "observatory": "Pocket Hasan", "maestro": "Left-Hand Maestro", "hanash": "Samira Hanash"};
+  OQ.KEEPER = {"perspective": "Perspective Moderator", "chimera": "Right-Hand Chimera", "recovery": "Mara Vale", "quantlab": "Inez Rao", "vault": "Sol Mercer", "square": "Miso", "council": "Director Sloane", "verify": "Noor Park", "sprint": "Elena Ortiz", "observatory": "Pocket Hasan", "maestro": "Left-Hand Maestro", "hanash": "Samira Hanash"};
   OQ.rosterOf = (id) => (OQ.ROSTER[id] ? OQ.ROSTER[id].entries : []);
   OQ.keeperName = (h) => OQ.KEEPER[h.id] || 'the keeper of ' + h.name;
   OQ.keeperEntry = (id) => OQ.rosterOf(id).find((e) => e.n === OQ.KEEPER[id]) || OQ.rosterOf(id).find((e) => e.kind === 'council') || null;
