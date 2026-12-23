@@ -31,6 +31,7 @@
     { id: 'recovery', name: 'Recovery desk', kind: 'house', w: 13, roof: 'brown', wall: 'wood', lens: 'Resume interrupted work.', src: 'file', keys: ['coordination'], hat: 'cap', hatCol: '#553623', shirt: '#a8703f' },
     { id: 'majlis', name: 'Majlis al-Akhlaq', nameAr: '\u0645\u062c\u0644\u0633 \u0627\u0644\u0623\u062e\u0644\u0627\u0642', kind: 'mosque', w: 16, roof: 'green', lens: 'Ethics council: who is affected, and what you will not do.', src: 'inferred', hat: 'turban', hatCol: '#f3ead8', shirt: '#3f6a40' },
     { id: 'hanash', name: 'Hanash home', kind: 'house', w: 15, roof: 'red', wall: 'timber', annex: true, lens: 'Home. Private matters stay off the scoreboards.', src: 'inferred', hat: 'none', shirt: '#b0413a' },
+    { id: 'perspective', name: 'Hall of Perspective', kind: 'house', w: 19, roof: 'purple', wall: 'stone', tower: true, lens: 'A fictional council of four lenses: Aristotle distinguishes conclusions from premises; Ibn Sina asks about the whole person and wellbeing; Richard Feynman asks what evidence could falsify a claim; Robert Sapolsky asks about circumstances, stress and sleep. Disagree constructively. Judge the specific claim or decision, not the person. Never diagnose or promise greatness.', src: 'inferred', hat: 'scholar', hatCol: '#574382', shirt: '#6a4a8a' },
   ];
   OQ.HALLS.forEach((h, i) => { h.seed = 11 + i * 7; h.wpx = h.w * 8; h.keys = (h.keys || []).concat([h.id]); });
   // Exhibit rooms are on the map, but never count as live worker halls or case destinations.
@@ -43,7 +44,7 @@
   OQ.hallOfCase = (c) => OQ.HALLS.find((h) => h.keys.includes(c.hallId)) || OQ.hallById('chimera');
 
   // bumped on every update, so you can tell which version you are looking at (hover the store pill, or read the paper's footer)
-  OQ.BUILD = { n: 20, at: '2026-12-19' };
+  OQ.BUILD = { n: 22, at: '2026-12-23' };
   OQ.STATUS = {
     DECIDE: { word: 'Decide now', col: '#9ad27a', rgb: C('#9ad27a') },
     WAITING: { word: 'Waiting on you', col: '#e9a96a', rgb: C('#e9a96a') },
